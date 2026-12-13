@@ -81,7 +81,7 @@
     animation: spin 0.8s linear infinite;
   }
   @keyframes spin { to { transform: rotate(360deg); } }
-  #loading-text { font-size: 13px; color: #e0d2c3; font-weight: 600; line-height: 1.5; }
+  #loading-text { font-size: 13px; color: #e0d2c3; font-weight: 600; line-height: 1.6; max-width: 320px; word-break: break-all; }
   #btn-retry {
     display: none; padding: 10px 22px; border: none; border-radius: 12px;
     background: #ff9e44; color: #241509; font-size: 14px; font-weight: 800; cursor: pointer;
@@ -124,7 +124,7 @@
 
   <div id="loading-screen">
     <div class="spinner" id="loading-spinner"></div>
-    <div id="loading-text">正在載入客廳與角色圖檔 (0/2)...<br><span style="font-size:11px;color:#a89685;">首次開啟需下載高畫質圖片，請稍候</span></div>
+    <div id="loading-text">正在載入客廳與角色圖檔 (0/2)...</div>
     <button id="btn-retry" type="button" onclick="location.reload()">重新載入</button>
   </div>
 </div>
@@ -135,11 +135,30 @@
   const ctx = canvas.getContext('2d');
   let W = 0, H = 0, DPR = Math.min(window.devicePixelRatio || 1, 2);
 
+  /* ---------------- 離屏背景快取 ---------------- */
+  let bgImg = null;
+  let bgCache = null;
+
+  function rebuildBgCache() {
+    if (!bgImg || W <= 0 || H <= 0) return;
+    const off = document.createElement('canvas');
+    off.width = Math.round(W * DPR);
+    off.height = Math.round(H * DPR);
+    const octx = off.getContext('2d');
+    const bw = bgImg.naturalWidth || bgImg.width;
+    const bh = bgImg.naturalHeight || bgImg.height;
+    const scale = Math.max(off.width / bw, off.height / bh);
+    const dw = bw * scale, dh = bh * scale;
+    octx.drawImage(bgImg, (off.width - dw) / 2, (off.height - dh) / 2, dw, dh);
+    bgCache = off;
+  }
+
   function resize() {
     const rect = document.getElementById('app').getBoundingClientRect();
     W = rect.width; H = rect.height;
     canvas.width = W * DPR; canvas.height = H * DPR;
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    rebuildBgCache();
   }
   window.addEventListener('resize', resize);
   resize();
@@ -152,6 +171,20 @@
       if (AC) audioCtx = new AC();
     }
     if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function playPop() {
+    unlockAudio(); if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(420, t);
+    osc.frequency.exponentialRampToValueAtTime(680, t + 0.06);
+    gain.gain.setValueAtTime(0.08, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(t); osc.stop(t + 0.08);
   }
 
   function playMeow() {
@@ -221,8 +254,7 @@
     src.start(t);
   }
 
-  /* ---------------- 圖片載入與邊緣泛洪去背（含記憶體縮放優化） ---------------- */
-  let bgImg = null;
+  /* ---------------- 圖片預降採樣與邊緣泛洪去背 ---------------- */
   let allSheets = [];
   let sheetIdx = 0;
   let rawSheetImg = null;
@@ -230,8 +262,20 @@
   const tolerance = 18;
 
   function processSpriteSheet(img, tol) {
-    const sw = img.naturalWidth || img.width;
-    const sh = img.naturalHeight || img.height;
+    const rawW = img.naturalWidth || img.width;
+    const rawH = img.naturalHeight || img.height;
+
+    // 運算前強制先將整張精靈圖降採樣至最大 1024px（單格 <= 512px），防止主執行緒凍結
+    const maxSheetSide = Math.max(rawW, rawH);
+    const preScale = maxSheetSide > 1024 ? (1024 / maxSheetSide) : 1;
+    const sw = Math.round(rawW * preScale);
+    const sh = Math.round(rawH * preScale);
+
+    const baseCanvas = document.createElement('canvas');
+    baseCanvas.width = sw;
+    baseCanvas.height = sh;
+    baseCanvas.getContext('2d').drawImage(img, 0, 0, sw, sh);
+
     const cw = Math.floor(sw / 2);
     const ch = Math.floor(sh / 2);
     const frames = [];
@@ -241,7 +285,7 @@
         const off = document.createElement('canvas');
         off.width = cw; off.height = ch;
         const octx = off.getContext('2d');
-        octx.drawImage(img, col * cw, row * ch, cw, ch, 0, 0, cw, ch);
+        octx.drawImage(baseCanvas, col * cw, row * ch, cw, ch, 0, 0, cw, ch);
 
         const imgData = octx.getImageData(0, 0, cw, ch);
         const d = imgData.data;
@@ -315,24 +359,13 @@
         }
         if (maxX <= minX || maxY <= minY) { minX = 0; minY = 0; maxX = cw; maxY = ch; }
 
-        // 縮放至最大 512px 以節省行動裝置 GPU 記憶體
-        const maxSide = Math.max(cw, ch);
-        const s = maxSide > 512 ? (512 / maxSide) : 1;
-        let finalCanvas = off;
-        if (s < 1) {
-          finalCanvas = document.createElement('canvas');
-          finalCanvas.width = Math.round(cw * s);
-          finalCanvas.height = Math.round(ch * s);
-          finalCanvas.getContext('2d').drawImage(off, 0, 0, finalCanvas.width, finalCanvas.height);
-        }
-
         frames.push({
-          canvas: finalCanvas,
+          canvas: off,
           bbox: {
-            minX: minX * s, minY: minY * s, maxX: maxX * s, maxY: maxY * s,
-            w: (maxX - minX) * s, h: (maxY - minY) * s,
-            anchorX: ((minX + maxX) / 2) * s,
-            anchorY: maxY * s
+            minX, minY, maxX, maxY,
+            w: maxX - minX, h: maxY - minY,
+            anchorX: (minX + maxX) / 2,
+            anchorY: maxY
           }
         });
       }
@@ -340,8 +373,38 @@
     return frames;
   }
 
-  /* ---------------- 遊戲狀態與物理 ---------------- */
+  /* ---------------- 狀態持久化 (localStorage 容錯) ---------------- */
+  const SAVE_KEY = 'doll_house_pet_v1';
   const stats = { hunger: 80, thirst: 80, clean: 85, mood: 90 };
+
+  function loadStats() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      const elapsedSec = Math.max(0, (Date.now() - (saved.ts || Date.now())) / 1000);
+      const decay = Math.min(45, elapsedSec * 0.015);
+      stats.hunger = Math.max(20, Math.min(100, (saved.hunger ?? 80) - decay));
+      stats.thirst = Math.max(20, Math.min(100, (saved.thirst ?? 80) - decay * 1.2));
+      stats.clean = Math.max(25, Math.min(100, (saved.clean ?? 85) - decay * 0.8));
+      stats.mood = Math.max(30, Math.min(100, (saved.mood ?? 90) - decay * 0.6));
+    } catch (e) {}
+  }
+
+  function saveStats() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        hunger: stats.hunger,
+        thirst: stats.thirst,
+        clean: stats.clean,
+        mood: stats.mood,
+        ts: Date.now()
+      }));
+    } catch (e) {}
+  }
+  loadStats();
+
+  /* ---------------- 角色狀態與物理 ---------------- */
   const pet = {
     x: 0.5, y: 0.76,
     tx: 0.5, ty: 0.76,
@@ -349,6 +412,7 @@
     state: 'idle',
     stateTimer: 0,
     scaleX: 1, scaleY: 1, velScaleX: 0, velScaleY: 0,
+    jumpY: 0, jumpVy: 0,
     roam: false, roamTimer: 0
   };
 
@@ -366,6 +430,14 @@
   function triggerJelly(sx = 1.22, sy = 0.78) {
     pet.scaleX = sx;
     pet.scaleY = sy;
+  }
+
+  function triggerJump(vy = -340) {
+    if (pet.jumpY === 0) {
+      pet.jumpVy = vy;
+      pet.scaleX = 0.86;
+      pet.scaleY = 1.18;
+    }
   }
 
   function spawnHeart(px, py) {
@@ -388,8 +460,9 @@
     });
   }
 
-  /* ---------------- 觸控與互動事件 ---------------- */
-  let isDown = false, downX = 0, downY = 0, movedDist = 0, hitPetOnDown = false;
+  /* ---------------- 單指鎖定觸控與互動事件 ---------------- */
+  let activePointerId = null;
+  let downX = 0, downY = 0, movedDist = 0, hitPetOnDown = false;
 
   function getDepthScale(ny) {
     const t = Math.max(0, Math.min(1, (ny - 0.56) / 0.36));
@@ -397,18 +470,20 @@
   }
 
   function isPointOnPet(px, py) {
-    const cx = pet.x * W, cy = pet.y * H;
+    const cx = pet.x * W, cy = pet.y * H + pet.jumpY;
     const depth = getDepthScale(pet.y);
     const rw = 95 * depth, rh = 115 * depth;
     return Math.abs(px - cx) <= rw && py >= cy - rh * 1.4 && py <= cy + 20;
   }
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (activePointerId !== null) return;
+    activePointerId = e.pointerId;
     unlockAudio();
     const rect = canvas.getBoundingClientRect();
     const px = e.clientX - rect.left;
     const py = e.clientY - rect.top;
-    isDown = true; downX = px; downY = py; movedDist = 0;
+    downX = px; downY = py; movedDist = 0;
     hitPetOnDown = isPointOnPet(px, py);
 
     if (mode === 'toy') {
@@ -418,7 +493,7 @@
   });
 
   canvas.addEventListener('pointermove', (e) => {
-    if (!isDown) return;
+    if (e.pointerId !== activePointerId) return;
     const rect = canvas.getBoundingClientRect();
     const px = e.clientX - rect.left;
     const py = e.clientY - rect.top;
@@ -449,9 +524,9 @@
     }
   });
 
-  canvas.addEventListener('pointerup', (e) => {
-    if (!isDown) return;
-    isDown = false;
+  function handlePointerEnd(e) {
+    if (e.pointerId !== activePointerId) return;
+    activePointerId = null;
     const rect = canvas.getBoundingClientRect();
     const px = e.clientX - rect.left;
     const py = e.clientY - rect.top;
@@ -460,8 +535,9 @@
       pet.tx = Math.max(0.15, Math.min(0.85, px / W));
       pet.ty = Math.max(0.60, Math.min(0.88, Math.max(0.62, py / H + 0.08)));
       stats.mood = Math.min(100, stats.mood + 3);
-      triggerJelly(1.16, 0.85);
+      triggerJump(-350);
       playMeow();
+      saveStats();
       return;
     }
 
@@ -471,14 +547,18 @@
         triggerJelly(1.26, 0.74);
         playMeow();
         stats.mood = Math.min(100, stats.mood + 1.5);
+        saveStats();
       } else if (py > H * 0.54 && py < H * 0.91 && mode === 'normal') {
         bowl = null;
         pet.tx = Math.max(0.14, Math.min(0.86, px / W));
         pet.ty = Math.max(0.58, Math.min(0.89, py / H));
       }
+    } else {
+      saveStats();
     }
-  });
-  canvas.addEventListener('pointercancel', () => { isDown = false; });
+  }
+  canvas.addEventListener('pointerup', handlePointerEnd);
+  canvas.addEventListener('pointercancel', handlePointerEnd);
 
   /* ---------------- 底部與頂部按鈕功能 ---------------- */
   function setMode(newMode) {
@@ -490,19 +570,19 @@
   }
 
   document.getElementById('btn-feed').addEventListener('click', () => {
-    unlockAudio(); setMode('normal');
+    playPop(); setMode('normal');
     bowl = { type: 'food', x: 0.34, y: 0.80, bites: 4 };
     pet.tx = 0.44; pet.ty = 0.80;
   });
 
   document.getElementById('btn-water').addEventListener('click', () => {
-    unlockAudio(); setMode('normal');
+    playPop(); setMode('normal');
     bowl = { type: 'water', x: 0.66, y: 0.80, bites: 4 };
     pet.tx = 0.56; pet.ty = 0.80;
   });
 
   document.getElementById('btn-bath').addEventListener('click', () => {
-    unlockAudio(); setMode('bath');
+    playPop(); setMode('bath');
   });
 
   document.getElementById('btn-rinse').addEventListener('click', () => {
@@ -514,15 +594,16 @@
     triggerJelly(1.18, 0.82);
     setState('purr', 1.2);
     setMode('normal');
+    saveStats();
   });
 
   document.getElementById('btn-toy').addEventListener('click', () => {
-    unlockAudio(); setMode('toy');
+    playPop(); setMode('toy');
     wand.x = 0.5; wand.y = 0.48;
   });
 
   document.getElementById('btn-roam').addEventListener('click', (e) => {
-    unlockAudio();
+    playPop();
     pet.roam = !pet.roam;
     e.currentTarget.classList.toggle('active', pet.roam);
     pet.roamTimer = 0.2;
@@ -541,12 +622,19 @@
   /* ---------------- 遊戲主迴圈 ---------------- */
   let lastT = performance.now();
   let eatTimer = 0;
+  let saveTimer = 0;
 
   function update(dt) {
-    stats.hunger = Math.max(0, stats.hunger - dt * 0.25);
-    stats.thirst = Math.max(0, stats.thirst - dt * 0.35);
-    stats.clean = Math.max(0, stats.clean - dt * 0.18);
-    stats.mood = Math.max(0, stats.mood - dt * 0.2);
+    stats.hunger = Math.max(0, stats.hunger - dt * 0.22);
+    stats.thirst = Math.max(0, stats.thirst - dt * 0.30);
+    stats.clean = Math.max(0, stats.clean - dt * 0.15);
+    stats.mood = Math.max(0, stats.mood - dt * 0.18);
+
+    saveTimer += dt;
+    if (saveTimer >= 3.0) {
+      saveTimer = 0;
+      saveStats();
+    }
 
     document.getElementById('val-hunger').textContent = Math.round(stats.hunger);
     document.getElementById('bar-hunger').style.width = stats.hunger + '%';
@@ -584,6 +672,17 @@
       }
     }
 
+    // 跳躍重力物理
+    if (pet.jumpY < 0 || pet.jumpVy !== 0) {
+      pet.jumpY += pet.jumpVy * dt;
+      pet.jumpVy += 1100 * dt;
+      if (pet.jumpY >= 0) {
+        pet.jumpY = 0;
+        pet.jumpVy = 0;
+        triggerJelly(1.18, 0.82);
+      }
+    }
+
     if (bowl && dist <= 0.02) {
       eatTimer -= dt;
       if (eatTimer <= 0) {
@@ -593,6 +692,7 @@
         playEat(bowl.type === 'water');
         if (bowl.type === 'food') stats.hunger = Math.min(100, stats.hunger + 8);
         else stats.thirst = Math.min(100, stats.thirst + 8);
+        saveStats();
         if (bowl.bites <= 0) {
           bowl = null;
           setState('purr', 1.2);
@@ -618,12 +718,12 @@
     ctx.clearRect(0, 0, W, H);
     if (!bgImg || spriteFrames.length < 4) return;
 
-    const bw = bgImg.naturalWidth || bgImg.width;
-    const bh = bgImg.naturalHeight || bgImg.height;
-    const scale = Math.max(W / bw, H / bh);
-    const dw = bw * scale, dh = bh * scale;
-    ctx.drawImage(bgImg, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    // 1. 繪製快取背景
+    if (bgCache) {
+      ctx.drawImage(bgCache, 0, 0, W, H);
+    }
 
+    // 2. 繪製食物碗 / 水碗
     if (bowl) {
       const bx = bowl.x * W, by = bowl.y * H;
       ctx.fillStyle = 'rgba(0,0,0,0.22)';
@@ -634,6 +734,7 @@
       ctx.beginPath(); ctx.ellipse(bx, by - 2, 20, 6, 0, 0, Math.PI * 2); ctx.fill();
     }
 
+    // 3. 繪製角色
     const frameIdx = pet.state === 'purr' ? 1 : pet.state === 'surprised' ? 2 : pet.state === 'run' ? 3 : 0;
     const f = spriteFrames[frameIdx];
     const px = pet.x * W, py = pet.y * H;
@@ -643,14 +744,15 @@
 
     const hop = (pet.state === 'run') ? Math.abs(Math.sin(performance.now() * 0.014)) * 12 * depth : 0;
     const breathe = (pet.state === 'idle' || pet.state === 'purr') ? Math.sin(performance.now() * 0.004) * 0.018 : 0;
+    const jumpScaleShadow = Math.max(0.55, 1 + pet.jumpY / 260);
 
     ctx.fillStyle = 'rgba(35, 22, 12, 0.25)';
     ctx.beginPath();
-    ctx.ellipse(px, py + 2, (f.bbox.w * ratio * 0.42), 11 * depth, 0, 0, Math.PI * 2);
+    ctx.ellipse(px, py + 2, (f.bbox.w * ratio * 0.42 * jumpScaleShadow), 11 * depth * jumpScaleShadow, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.save();
-    ctx.translate(px, py - hop);
+    ctx.translate(px, py - hop + pet.jumpY);
     ctx.scale(pet.facing * -1 * pet.scaleX * (1 - breathe), pet.scaleY * (1 + breathe));
 
     const drawW = f.canvas.width * ratio;
@@ -660,8 +762,9 @@
     ctx.drawImage(f.canvas, offsetX, offsetY, drawW, drawH);
     ctx.restore();
 
+    // 4. 洗澡泡泡
     for (const b of bubbles) {
-      const bx = px + b.ox, by = py + b.oy;
+      const bx = px + b.ox, by = py + b.oy + pet.jumpY;
       ctx.save();
       ctx.beginPath(); ctx.arc(bx, by, b.r, 0, Math.PI * 2);
       ctx.fillStyle = `hsla(${b.hue}, 85%, 78%, 0.42)`;
@@ -672,6 +775,7 @@
       ctx.restore();
     }
 
+    // 5. 愛心粒子
     for (const h of hearts) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, h.life);
@@ -680,6 +784,7 @@
       ctx.restore();
     }
 
+    // 6. 羽毛逗貓棒
     if (wand.active) {
       const wx = wand.x * W, wy = wand.y * H;
       ctx.save();
@@ -700,29 +805,61 @@
   }
   requestAnimationFrame(loop);
 
-  /* ---------------- 精準雙請求與 30 秒逾時保護 ---------------- */
+  /* ---------------- 單一 Fetch 管線 + 硬體降採樣解碼 ---------------- */
   const loadingScreen = document.getElementById('loading-screen');
   const loadingText = document.getElementById('loading-text');
   const loadingSpinner = document.getElementById('loading-spinner');
   const btnRetry = document.getElementById('btn-retry');
   let loadedCount = 0;
+  const errorLogs = [];
 
-  function loadSingleImg(src, ms = 30000) {
+  function decodeBlobViaImg(blob) {
     return new Promise((resolve) => {
+      const url = URL.createObjectURL(blob);
       const img = new Image();
-      const timer = setTimeout(() => { img.src = ''; resolve(null); }, ms);
-      img.onload = () => { clearTimeout(timer); resolve(img); };
-      img.onerror = () => { clearTimeout(timer); resolve(null); };
-      img.src = src;
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+      img.src = url;
     });
   }
 
-  async function loadFirstAvailable(candidates) {
+  async function fetchAndDecode(src, maxSide) {
+    const cleanName = src.replace('./', '');
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 25000);
+      const res = await fetch(src, { signal: controller.signal });
+      clearTimeout(timer);
+
+      if (!res.ok) {
+        if (res.status !== 404) errorLogs.push(`${cleanName}: HTTP ${res.status}`);
+        return null;
+      }
+      const blob = await res.blob();
+      if (typeof createImageBitmap === 'function') {
+        try {
+          return await createImageBitmap(blob, { resizeWidth: maxSide, resizeQuality: 'high' });
+        } catch (e1) {
+          try {
+            return await createImageBitmap(blob);
+          } catch (e2) {}
+        }
+      }
+      const fallbackImg = await decodeBlobViaImg(blob);
+      if (!fallbackImg) errorLogs.push(`${cleanName}: 瀏覽器解碼失敗`);
+      return fallbackImg;
+    } catch (err) {
+      errorLogs.push(`${cleanName}: ${err.name === 'AbortError' ? '連線逾時' : (err.message || '網路錯誤')}`);
+      return null;
+    }
+  }
+
+  async function loadFirstAvailable(candidates, maxSide) {
     for (const src of candidates) {
-      const img = await loadSingleImg(src, 30000);
+      const img = await fetchAndDecode(src, maxSide);
       if (img) {
         loadedCount++;
-        loadingText.innerHTML = `正在載入客廳與角色圖檔 (${loadedCount}/2)...<br><span style="font-size:11px;color:#a89685;">首次開啟需下載高畫質圖片，請稍候</span>`;
+        loadingText.textContent = `正在載入客廳與角色圖檔 (${loadedCount}/2)...`;
         return img;
       }
     }
@@ -730,8 +867,8 @@
   }
 
   Promise.all([
-    loadFirstAvailable(['./1797163576685.png', './bg.png', './bg.jpg']),
-    loadFirstAvailable(['./1797164321685.png', './cat_sheet.png', './dog_sheet.png'])
+    loadFirstAvailable(['./1797163576685.png', './bg.png', './bg.jpg'], 1080),
+    loadFirstAvailable(['./1797164321685.png', './cat_sheet.png', './dog_sheet.png'], 1024)
   ]).then(([img1, img2]) => {
     const valid = [img1, img2].filter(Boolean);
     for (const img of valid) {
@@ -745,10 +882,10 @@
     }
 
     if (bgImg && rawSheetImg) {
+      rebuildBgCache();
       spriteFrames = processSpriteSheet(rawSheetImg, tolerance);
       loadingScreen.classList.add('hidden');
-      // 背景靜默檢查是否另有第二隻角色圖可供切換
-      loadSingleImg('./dog_sheet.png', 15000).then((extra) => {
+      fetchAndDecode('./dog_sheet.png', 1024).then((extra) => {
         if (extra) {
           allSheets.push(extra);
           document.getElementById('btn-switch').style.display = 'block';
@@ -756,7 +893,8 @@
       });
     } else {
       loadingSpinner.style.display = 'none';
-      loadingText.textContent = '圖片載入失敗或逾時（4G 訊號較弱），請點擊下方按鈕重試。';
+      const detail = errorLogs.slice(0, 2).join(' | ');
+      loadingText.innerHTML = `圖片載入異常<br><span style="font-size:11px;color:#ffab91;">${detail || '找不到預設圖檔 (404)'}</span>`;
       btnRetry.style.display = 'block';
     }
   });
