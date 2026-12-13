@@ -68,7 +68,6 @@
     padding: 10px 24px; box-shadow: 0 4px 14px rgba(41,182,246,0.5); cursor: pointer;
   }
 
-  /* 輕量載入遮罩（圖片就緒即自動消失） */
   #loading-screen {
     position: absolute; inset: 0; z-index: 30;
     background: #241d18; color: #f7efe8;
@@ -82,7 +81,7 @@
     animation: spin 0.8s linear infinite;
   }
   @keyframes spin { to { transform: rotate(360deg); } }
-  #loading-text { font-size: 13px; color: #e0d2c3; font-weight: 600; }
+  #loading-text { font-size: 13px; color: #e0d2c3; font-weight: 600; line-height: 1.5; }
   #btn-retry {
     display: none; padding: 10px 22px; border: none; border-radius: 12px;
     background: #ff9e44; color: #241509; font-size: 14px; font-weight: 800; cursor: pointer;
@@ -125,7 +124,7 @@
 
   <div id="loading-screen">
     <div class="spinner" id="loading-spinner"></div>
-    <div id="loading-text">正在進入陽光客廳...</div>
+    <div id="loading-text">正在載入客廳與角色圖檔 (0/2)...<br><span style="font-size:11px;color:#a89685;">首次開啟需下載高畫質圖片，請稍候</span></div>
     <button id="btn-retry" type="button" onclick="location.reload()">重新載入</button>
   </div>
 </div>
@@ -222,7 +221,7 @@
     src.start(t);
   }
 
-  /* ---------------- 圖片載入與邊緣泛洪去背 ---------------- */
+  /* ---------------- 圖片載入與邊緣泛洪去背（含記憶體縮放優化） ---------------- */
   let bgImg = null;
   let allSheets = [];
   let sheetIdx = 0;
@@ -315,13 +314,25 @@
           }
         }
         if (maxX <= minX || maxY <= minY) { minX = 0; minY = 0; maxX = cw; maxY = ch; }
+
+        // 縮放至最大 512px 以節省行動裝置 GPU 記憶體
+        const maxSide = Math.max(cw, ch);
+        const s = maxSide > 512 ? (512 / maxSide) : 1;
+        let finalCanvas = off;
+        if (s < 1) {
+          finalCanvas = document.createElement('canvas');
+          finalCanvas.width = Math.round(cw * s);
+          finalCanvas.height = Math.round(ch * s);
+          finalCanvas.getContext('2d').drawImage(off, 0, 0, finalCanvas.width, finalCanvas.height);
+        }
+
         frames.push({
-          canvas: off,
+          canvas: finalCanvas,
           bbox: {
-            minX, minY, maxX, maxY,
-            w: maxX - minX, h: maxY - minY,
-            anchorX: (minX + maxX) / 2,
-            anchorY: maxY
+            minX: minX * s, minY: minY * s, maxX: maxX * s, maxY: maxY * s,
+            w: (maxX - minX) * s, h: (maxY - minY) * s,
+            anchorX: ((minX + maxX) / 2) * s,
+            anchorY: maxY * s
           }
         });
       }
@@ -689,56 +700,63 @@
   }
   requestAnimationFrame(loop);
 
-  /* ---------------- 靜默直連載入（就緒即刻進入畫面） ---------------- */
+  /* ---------------- 精準雙請求與 30 秒逾時保護 ---------------- */
   const loadingScreen = document.getElementById('loading-screen');
   const loadingText = document.getElementById('loading-text');
   const loadingSpinner = document.getElementById('loading-spinner');
   const btnRetry = document.getElementById('btn-retry');
+  let loadedCount = 0;
 
-  function onImageLoaded(img) {
-    if (!img) return;
-    const nw = img.naturalWidth || img.width;
-    const nh = img.naturalHeight || img.height;
-    if (nh > nw * 1.2 && !bgImg) {
-      bgImg = img;
-    } else if (nh <= nw * 1.2) {
-      allSheets.push(img);
-      if (!rawSheetImg) rawSheetImg = img;
-    }
-    if (bgImg && rawSheetImg && spriteFrames.length === 0) {
-      spriteFrames = processSpriteSheet(rawSheetImg, tolerance);
-      loadingScreen.classList.add('hidden');
-    }
-    document.getElementById('btn-switch').style.display = (allSheets.length > 1) ? 'block' : 'none';
-  }
-
-  function loadImg(src, ms = 8000) {
+  function loadSingleImg(src, ms = 30000) {
     return new Promise((resolve) => {
       const img = new Image();
       const timer = setTimeout(() => { img.src = ''; resolve(null); }, ms);
-      img.onload = () => {
-        clearTimeout(timer);
-        onImageLoaded(img);
-        resolve(img);
-      };
+      img.onload = () => { clearTimeout(timer); resolve(img); };
       img.onerror = () => { clearTimeout(timer); resolve(null); };
       img.src = src;
     });
   }
 
-  const paths = [
-    './1797163576685.png',
-    './1797164321685.png',
-    './bg.png',
-    './bg.jpg',
-    './cat_sheet.png',
-    './dog_sheet.png'
-  ];
+  async function loadFirstAvailable(candidates) {
+    for (const src of candidates) {
+      const img = await loadSingleImg(src, 30000);
+      if (img) {
+        loadedCount++;
+        loadingText.innerHTML = `正在載入客廳與角色圖檔 (${loadedCount}/2)...<br><span style="font-size:11px;color:#a89685;">首次開啟需下載高畫質圖片，請稍候</span>`;
+        return img;
+      }
+    }
+    return null;
+  }
 
-  Promise.all(paths.map(p => loadImg(p, 8000))).then(() => {
-    if (!bgImg || !rawSheetImg) {
+  Promise.all([
+    loadFirstAvailable(['./1797163576685.png', './bg.png', './bg.jpg']),
+    loadFirstAvailable(['./1797164321685.png', './cat_sheet.png', './dog_sheet.png'])
+  ]).then(([img1, img2]) => {
+    const valid = [img1, img2].filter(Boolean);
+    for (const img of valid) {
+      const nw = img.naturalWidth || img.width;
+      const nh = img.naturalHeight || img.height;
+      if (nh > nw * 1.2 && !bgImg) bgImg = img;
+      else if (nh <= nw * 1.2) {
+        allSheets.push(img);
+        if (!rawSheetImg) rawSheetImg = img;
+      }
+    }
+
+    if (bgImg && rawSheetImg) {
+      spriteFrames = processSpriteSheet(rawSheetImg, tolerance);
+      loadingScreen.classList.add('hidden');
+      // 背景靜默檢查是否另有第二隻角色圖可供切換
+      loadSingleImg('./dog_sheet.png', 15000).then((extra) => {
+        if (extra) {
+          allSheets.push(extra);
+          document.getElementById('btn-switch').style.display = 'block';
+        }
+      });
+    } else {
       loadingSpinner.style.display = 'none';
-      loadingText.textContent = '圖片載入失敗或逾時，請檢查網路連線後重試。';
+      loadingText.textContent = '圖片載入失敗或逾時（4G 訊號較弱），請點擊下方按鈕重試。';
       btnRetry.style.display = 'block';
     }
   });
