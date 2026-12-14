@@ -38,7 +38,7 @@
   .hud-btn {
     pointer-events: auto; border: none; border-radius: 11px;
     background: rgba(255, 250, 245, 0.9); color: #4a382c;
-    font-size: 11px; font-weight: 700; padding: 8px 8px;
+    font-size: 11px; font-weight: 700; padding: 8px;
     box-shadow: 0 2px 6px rgba(0,0,0,0.25); cursor: pointer; white-space: nowrap;
   }
   .hud-btn:active { transform: scale(0.93); }
@@ -68,7 +68,6 @@
     z-index: 12; border: none; border-radius: 99px;
     background: #29b6f6; color: #fff; font-size: 14px; font-weight: 800;
     padding: 10px 24px; box-shadow: 0 4px 14px rgba(41,182,246,0.5); cursor: pointer;
-    transition: transform 0.1s, opacity 0.2s;
   }
   #btn-rinse:active { transform: translateX(-50%) scale(0.94); }
 
@@ -136,249 +135,203 @@
 
 <script>
 (() => {
+  /* ---------------- 集中配置表 ---------------- */
+  const CONFIG = {
+    SAVE_KEY: 'doll_house_pet_v1',
+    TOLERANCE: 22,
+    MAX_EFFECTS: 120,
+    BG_CANDIDATES: ['./1797163576685.png', './bg.webp', './bg.png', './bg.jpg'],
+    PRIMARY_PETS: ['./1797164321685.png', './cat_sheet.webp', './cat_sheet.png', './dog_sheet.webp', './dog_sheet.png'],
+    EXTRA_PET_BASES: ['dog_sheet', 'cat_sheet'],
+    PROPS: [
+      { key: 'poke',     base: 'hand_poke',       cols: 1, rows: 1, maxSide: 512 },
+      { key: 'pet',      base: 'hand_pet',        cols: 1, rows: 1, maxSide: 512 },
+      { key: 'shower',   base: 'hand_shower',     cols: 1, rows: 1, maxSide: 640 },
+      { key: 'beefBowl', base: 'beef_bowl_sheet', cols: 5, rows: 1, maxSide: 1280 },
+      { key: 'fountain', base: 'water_fountain',  cols: 1, rows: 1, maxSide: 640 }
+    ]
+  };
+
   const appEl = document.getElementById('app');
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
   let W = 0, H = 0, DPR = Math.min(window.devicePixelRatio || 1, 2);
 
-  /* ---------------- 離屏背景快取（防抖與尺寸閾值） ---------------- */
-  let bgImg = null;
-  let bgCache = null;
-  let cachedBgW = 0, cachedBgH = 0;
-  let resizeTimer = null;
+  /* ---------------- 離屏快取（背景與立體愛心圖章） ---------------- */
+  let bgImg = null, bgCache = null, cachedBgW = 0, cachedBgH = 0, resizeTimer = null;
+
+  const heartStamp = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 48;
+    const g = c.getContext('2d');
+    g.translate(24, 26);
+    g.beginPath();
+    g.moveTo(0, 14);
+    g.bezierCurveTo(-22, -2, -20, -18, -8, -18);
+    g.bezierCurveTo(-2, -18, 0, -12, 0, -10);
+    g.bezierCurveTo(0, -12, 2, -18, 8, -18);
+    g.bezierCurveTo(20, -18, 22, -2, 0, 14);
+    const grad = g.createLinearGradient(0, -18, 0, 14);
+    grad.addColorStop(0, '#ff7597');
+    grad.addColorStop(1, '#e53935');
+    g.fillStyle = grad;
+    g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.65)';
+    g.beginPath();
+    g.ellipse(-8, -11, 3.5, 2, -0.5, 0, Math.PI * 2);
+    g.fill();
+    return c;
+  })();
 
   function rebuildBgCache(force = false) {
     if (!bgImg || W <= 0 || H <= 0) return;
-    const targetW = Math.round(W * DPR);
-    const targetH = Math.round(H * DPR);
-    if (!force && bgCache && Math.abs(targetW - cachedBgW) <= 2 && Math.abs(targetH - cachedBgH) <= 2) {
-      return;
-    }
+    const tw = Math.round(W * DPR), th = Math.round(H * DPR);
+    if (!force && bgCache && Math.abs(tw - cachedBgW) <= 2 && Math.abs(th - cachedBgH) <= 2) return;
     const off = document.createElement('canvas');
-    off.width = targetW;
-    off.height = targetH;
-    const octx = off.getContext('2d');
-    const bw = bgImg.naturalWidth || bgImg.width;
-    const bh = bgImg.naturalHeight || bgImg.height;
-    const scale = Math.max(off.width / bw, off.height / bh);
+    off.width = tw; off.height = th;
+    const bw = bgImg.naturalWidth || bgImg.width, bh = bgImg.naturalHeight || bgImg.height;
+    const scale = Math.max(tw / bw, th / bh);
     const dw = bw * scale, dh = bh * scale;
-    octx.drawImage(bgImg, (off.width - dw) / 2, (off.height - dh) / 2, dw, dh);
-    bgCache = off;
-    cachedBgW = targetW;
-    cachedBgH = targetH;
+    off.getContext('2d').drawImage(bgImg, (tw - dw) / 2, (th - dh) / 2, dw, dh);
+    bgCache = off; cachedBgW = tw; cachedBgH = th;
   }
 
   function applyViewportSize(immediateBg = false) {
     const rect = appEl.getBoundingClientRect();
-    W = rect.width;
-    H = rect.height;
-    canvas.width = Math.round(W * DPR);
-    canvas.height = Math.round(H * DPR);
+    W = rect.width; H = rect.height;
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    if (immediateBg) {
-      rebuildBgCache(true);
-    } else {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => rebuildBgCache(false), 150);
-    }
+    if (immediateBg) rebuildBgCache(true);
+    else { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => rebuildBgCache(false), 150); }
   }
   window.addEventListener('resize', () => applyViewportSize(false));
   applyViewportSize(true);
 
-  /* ---------------- Web Audio API 合成音效 ---------------- */
-  let audioCtx = null;
-  let splashNoiseBuffer = null;
-  let isMuted = false;
-
-  const btnMute = document.getElementById('btn-mute');
-  btnMute.addEventListener('click', () => {
-    isMuted = !isMuted;
-    btnMute.textContent = isMuted ? '🔇' : '🔊';
-    if (!isMuted) playPop();
-  });
+  /* ---------------- 參數化 Web Audio API 音效合成器 ---------------- */
+  let audioCtx = null, splashNoiseBuffer = null, isMuted = false;
+  let lastPurrTime = 0, lastSplashTime = 0;
 
   function unlockAudio() {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) {
         audioCtx = new AC();
-        const bufSize = Math.floor(audioCtx.sampleRate * 0.55);
-        splashNoiseBuffer = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
-        const data = splashNoiseBuffer.getChannelData(0);
-        for (let i = 0; i < bufSize; i++) {
-          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.48));
-        }
+        const size = Math.floor(audioCtx.sampleRate * 0.55);
+        splashNoiseBuffer = audioCtx.createBuffer(1, size, audioCtx.sampleRate);
+        const d = splashNoiseBuffer.getChannelData(0);
+        for (let i = 0; i < size; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (size * 0.48));
       }
     }
-    if (audioCtx && audioCtx.state === 'suspended') {
-      audioCtx.resume();
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function playTone({ type = 'sine', f0, f1, f2, tMid, dur, peak = 0.1, attack = 0.01 }) {
+    if (isMuted) return;
+    unlockAudio(); if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(f0, t);
+    if (f2 !== undefined && tMid) {
+      osc.frequency.exponentialRampToValueAtTime(f1, t + tMid);
+      osc.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    } else {
+      osc.frequency.exponentialRampToValueAtTime(f1, t + dur);
     }
-  }
-
-  function playPop() {
-    if (isMuted) return;
-    unlockAudio(); if (!audioCtx) return;
-    const t = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(420, t);
-    osc.frequency.exponentialRampToValueAtTime(680, t + 0.06);
-    gain.gain.setValueAtTime(0.08, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
-    osc.connect(gain); gain.connect(audioCtx.destination);
-    osc.start(t); osc.stop(t + 0.08);
-  }
-
-  function playMeow() {
-    if (isMuted) return;
-    unlockAudio(); if (!audioCtx) return;
-    const t = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(520, t);
-    osc.frequency.exponentialRampToValueAtTime(780, t + 0.12);
-    osc.frequency.exponentialRampToValueAtTime(410, t + 0.34);
     gain.gain.setValueAtTime(0.001, t);
-    gain.gain.linearRampToValueAtTime(0.18, t + 0.05);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+    gain.gain.linearRampToValueAtTime(peak, t + attack);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
     osc.connect(gain); gain.connect(audioCtx.destination);
-    osc.start(t); osc.stop(t + 0.36);
+    osc.start(t); osc.stop(t + dur + 0.01);
   }
 
-  let lastPurrTime = 0;
+  const playPop  = () => playTone({ f0: 420, f1: 680, dur: 0.07, peak: 0.08 });
+  const playMeow = () => playTone({ type: 'triangle', f0: 520, f1: 780, f2: 410, tMid: 0.12, dur: 0.35, peak: 0.18, attack: 0.05 });
+  const playEat  = (isWater) => playTone({
+    type: isWater ? 'sine' : 'square',
+    f0: isWater ? 340 : 190,
+    f1: isWater ? 620 : 110,
+    dur: 0.12, peak: 0.1
+  });
+
   function playPurr() {
     if (isMuted) return;
     unlockAudio(); if (!audioCtx) return;
     const t = audioCtx.currentTime;
     if (t - lastPurrTime < 0.28) return;
     lastPurrTime = t;
-    const osc = audioCtx.createOscillator();
-    const filter = audioCtx.createBiquadFilter();
-    const lfo = audioCtx.createOscillator();
-    const lfoGain = audioCtx.createGain();
-    const gain = audioCtx.createGain();
-
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(54, t);
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(210, t);
-    filter.Q.setValueAtTime(2.2, t);
-
-    lfo.frequency.setValueAtTime(26, t);
-    lfoGain.gain.setValueAtTime(0.09, t);
-    gain.gain.setValueAtTime(0.07, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.27);
-
-    lfo.connect(lfoGain);
-    lfoGain.connect(gain.gain);
-    osc.connect(filter);
-    filter.connect(gain);
-    gain.connect(audioCtx.destination);
-
-    osc.start(t); lfo.start(t);
-    osc.stop(t + 0.28); lfo.stop(t + 0.28);
+    const osc = audioCtx.createOscillator(), filter = audioCtx.createBiquadFilter();
+    const lfo = audioCtx.createOscillator(), lfoGain = audioCtx.createGain(), gain = audioCtx.createGain();
+    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(54, t);
+    filter.type = 'lowpass'; filter.frequency.setValueAtTime(210, t); filter.Q.setValueAtTime(2.2, t);
+    lfo.frequency.setValueAtTime(26, t); lfoGain.gain.setValueAtTime(0.09, t);
+    gain.gain.setValueAtTime(0.07, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.27);
+    lfo.connect(lfoGain); lfoGain.connect(gain.gain);
+    osc.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(t); lfo.start(t); osc.stop(t + 0.28); lfo.stop(t + 0.28);
   }
 
-  function playEat(isWater) {
-    if (isMuted) return;
-    unlockAudio(); if (!audioCtx) return;
-    const t = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = isWater ? 'sine' : 'square';
-    osc.frequency.setValueAtTime(isWater ? 340 : 190, t);
-    osc.frequency.exponentialRampToValueAtTime(isWater ? 620 : 110, t + 0.11);
-    gain.gain.setValueAtTime(0.1, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-    osc.connect(gain); gain.connect(audioCtx.destination);
-    osc.start(t); osc.stop(t + 0.13);
-  }
-
-  let lastSplashTime = 0;
   function playSplash(volume = 0.22) {
     if (isMuted) return;
     unlockAudio(); if (!audioCtx || !splashNoiseBuffer) return;
     const t = audioCtx.currentTime;
     if (t - lastSplashTime < 0.35) return;
     lastSplashTime = t;
-    const src = audioCtx.createBufferSource();
-    const filter = audioCtx.createBiquadFilter();
+    const src = audioCtx.createBufferSource(), filter = audioCtx.createBiquadFilter(), gain = audioCtx.createGain();
     filter.type = 'bandpass'; filter.frequency.setValueAtTime(920, t);
-    const gain = audioCtx.createGain(); gain.gain.setValueAtTime(volume, t);
-    src.buffer = splashNoiseBuffer;
-    src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+    gain.gain.setValueAtTime(volume, t);
+    src.buffer = splashNoiseBuffer; src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
     src.start(t);
   }
 
-  /* ---------------- 通用網格精靈圖去背與邊界分析 ---------------- */
-  const allSheets = [];
-  const framesCache = new Map();
-  let sheetIdx = 0;
-  let spriteFrames = [];
-  const tolerance = 22;
-
-  const propAssets = {
-    poke: null,       // [frame]
-    pet: null,        // [frame]
-    shower: null,     // [frame]
-    beefBowl: null,   // [frame0(4), frame1(3), frame2(2), frame3(1), frame4(0)]
-    fountain: null    // [frame]
-  };
+  /* ---------------- 精準網格裁切與統一 BFS 去背 ---------------- */
+  const allSheets = [], framesCache = new Map();
+  let sheetIdx = 0, spriteFrames = [];
+  const propAssets = { poke: null, pet: null, shower: null, beefBowl: null, fountain: null };
 
   function detectBgColor(d, cw, ch) {
-    const sampleCoords = [
+    const pts = [
       [1, 1], [cw - 2, 1], [1, ch - 2], [cw - 2, ch - 2],
-      [Math.floor(cw * 0.5), 1], [Math.floor(cw * 0.5), ch - 2],
-      [1, Math.floor(ch * 0.5)], [cw - 2, Math.floor(ch * 0.5)]
+      [cw >> 1, 1], [cw >> 1, ch - 2], [1, ch >> 1], [cw - 2, ch >> 1]
     ];
-    let rSum = 0, gSum = 0, bSum = 0, validCount = 0;
-    for (const [sx, sy] of sampleCoords) {
+    let r = 0, g = 0, b = 0, n = 0;
+    for (const [sx, sy] of pts) {
       if (sx < 0 || sy < 0 || sx >= cw || sy >= ch) continue;
-      const idx = (sy * cw + sx) * 4;
-      const r = d[idx], g = d[idx + 1], b = d[idx + 2];
-      if (r > 220 && g > 220 && b > 220) {
-        rSum += r; gSum += g; bSum += b;
-        validCount++;
-      }
+      const i = (sy * cw + sx) * 4;
+      if (d[i] > 220 && d[i + 1] > 220 && d[i + 2] > 220) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
     }
-    if (validCount < 3) return null;
-    return [Math.round(rSum / validCount), Math.round(gSum / validCount), Math.round(bSum / validCount)];
+    return n >= 3 ? [Math.round(r / n), Math.round(g / n), Math.round(b / n)] : null;
   }
 
-  function processGridSheet(img, cols, rows, tol = 22, maxSide = 1024) {
-    const rawW = img.naturalWidth || img.width;
-    const rawH = img.naturalHeight || img.height;
-    const maxSheetSide = Math.max(rawW, rawH);
-    const preScale = maxSheetSide > maxSide ? (maxSide / maxSheetSide) : 1;
-    const sw = Math.round(rawW * preScale);
-    const sh = Math.round(rawH * preScale);
+  function processGridSheet(img, cols, rows, tol = CONFIG.TOLERANCE, maxSide = 1024) {
+    const rawW = img.naturalWidth || img.width, rawH = img.naturalHeight || img.height;
+    const scale = Math.max(rawW, rawH) > maxSide ? (maxSide / Math.max(rawW, rawH)) : 1;
+    const sw = Math.round(rawW * scale), sh = Math.round(rawH * scale);
 
-    const baseCanvas = document.createElement('canvas');
-    baseCanvas.width = sw;
-    baseCanvas.height = sh;
-    baseCanvas.getContext('2d').drawImage(img, 0, 0, sw, sh);
+    const base = document.createElement('canvas');
+    base.width = sw; base.height = sh;
+    base.getContext('2d').drawImage(img, 0, 0, sw, sh);
 
-    const cw = Math.floor(sw / cols);
-    const ch = Math.floor(sh / rows);
     const frames = [];
-
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
+        // 起訖座標四捨五入，消除非整除寬度累積誤差
+        const x0 = Math.round((col * sw) / cols), x1 = Math.round(((col + 1) * sw) / cols);
+        const y0 = Math.round((row * sh) / rows), y1 = Math.round(((row + 1) * sh) / rows);
+        const cw = x1 - x0, ch = y1 - y0;
+
         const off = document.createElement('canvas');
         off.width = cw; off.height = ch;
         const octx = off.getContext('2d');
-        octx.drawImage(baseCanvas, col * cw, row * ch, cw, ch, 0, 0, cw, ch);
+        octx.drawImage(base, x0, y0, cw, ch, 0, 0, cw, ch);
 
         const imgData = octx.getImageData(0, 0, cw, ch);
         const d = imgData.data;
 
-        let transparentCount = 0;
-        for (let i = 3; i < d.length; i += 16) {
-          if (d[i] < 240) transparentCount++;
-        }
-        const hasAlpha = transparentCount > (d.length / 16) * 0.12;
+        let alphaCnt = 0;
+        for (let i = 3; i < d.length; i += 16) if (d[i] < 240) alphaCnt++;
+        const hasAlpha = alphaCnt > (d.length / 16) * 0.12;
 
         if (!hasAlpha) {
           const bgCol = detectBgColor(d, cw, ch);
@@ -386,94 +339,67 @@
             const [bgR, bgG, bgB] = bgCol;
             const maxDist = tol * 1.732;
             const visited = new Uint8Array(cw * ch);
+            const checked = new Uint8Array(cw * ch);
             const queue = new Int32Array(cw * ch);
-            let head = 0, tail = 0;
 
-            const isBgPixel = (i, distLimit) => {
+            const isBg = (i, limSq) => {
               const dr = bgR - d[i], dg = bgG - d[i + 1], db = bgB - d[i + 2];
-              return (dr * dr + dg * dg + db * db) <= distLimit * distLimit;
+              return (dr * dr + dg * dg + db * db) <= limSq;
             };
 
-            const pushIfBg = (x, y) => {
-              if (x < 0 || x >= cw || y < 0 || y >= ch) return;
-              const p = y * cw + x;
-              if (visited[p]) return;
-              if (isBgPixel(p * 4, maxDist)) {
-                visited[p] = 1;
-                queue[tail++] = p;
+            const floodFill = (seeds, distLim, markArr) => {
+              const limSq = distLim * distLim;
+              let head = 0, tail = 0;
+              for (let s = 0; s < seeds.length; s++) {
+                const p = seeds[s];
+                if (!visited[p] && !markArr[p] && isBg(p * 4, limSq)) {
+                  markArr[p] = 1;
+                  queue[tail++] = p;
+                }
               }
+              while (head < tail) {
+                const p = queue[head++];
+                const x = p % cw, y = (p / cw) | 0;
+                if (x + 1 < cw) { const np = p + 1; if (!visited[np] && !markArr[np] && isBg(np * 4, limSq)) { markArr[np] = 1; queue[tail++] = np; } }
+                if (x - 1 >= 0) { const np = p - 1; if (!visited[np] && !markArr[np] && isBg(np * 4, limSq)) { markArr[np] = 1; queue[tail++] = np; } }
+                if (y + 1 < ch) { const np = p + cw; if (!visited[np] && !markArr[np] && isBg(np * 4, limSq)) { markArr[np] = 1; queue[tail++] = np; } }
+                if (y - 1 >= 0) { const np = p - cw; if (!visited[np] && !markArr[np] && isBg(np * 4, limSq)) { markArr[np] = 1; queue[tail++] = np; } }
+              }
+              return tail;
             };
 
-            for (let margin = 0; margin < 2; margin++) {
-              for (let x = 0; x < cw; x++) {
-                pushIfBg(x, margin);
-                pushIfBg(x, ch - 1 - margin);
-              }
-              for (let y = 0; y < ch; y++) {
-                pushIfBg(margin, y);
-                pushIfBg(cw - 1 - margin, y);
-              }
+            // 1. 外圍 2px 邊緣泛洪去背
+            const edgeSeeds = [];
+            for (let m = 0; m < 2; m++) {
+              for (let x = 0; x < cw; x++) edgeSeeds.push(m * cw + x, (ch - 1 - m) * cw + x);
+              for (let y = 0; y < ch; y++) edgeSeeds.push(y * cw + m, y * cw + (cw - 1 - m));
             }
+            const outerCount = floodFill(edgeSeeds, maxDist, visited);
+            for (let k = 0; k < outerCount; k++) d[queue[k] * 4 + 3] = 0;
 
-            while (head < tail) {
-              const p = queue[head++];
-              d[p * 4 + 3] = 0;
-              const x = p % cw, y = (p / cw) | 0;
-              pushIfBg(x + 1, y); pushIfBg(x - 1, y);
-              pushIfBg(x, y + 1); pushIfBg(x, y - 1);
-            }
-
-            // 內部大型封閉背景孔洞清除（面積 > 24px 才清除，保護瞳孔與水花高光）
-            const holeChecked = new Uint8Array(cw * ch);
-            const compBuf = new Int32Array(cw * ch);
-            const strictDist = maxDist * 0.76;
+            // 2. 內部大型封閉背景孔洞清除（面積 > 24px）
+            const innerLim = maxDist * 0.76;
             for (let y = 2; y < ch - 2; y++) {
               for (let x = 2; x < cw - 2; x++) {
-                const startP = y * cw + x;
-                if (visited[startP] || holeChecked[startP]) continue;
-                holeChecked[startP] = 1;
-                if (!isBgPixel(startP * 4, strictDist)) continue;
-
-                let cHead = 0, cTail = 0;
-                compBuf[cTail++] = startP;
-                while (cHead < cTail) {
-                  const cp = compBuf[cHead++];
-                  const cx = cp % cw;
-                  const neighbors = [cp - 1, cp + 1, cp - cw, cp + cw];
-                  for (let n = 0; n < 4; n++) {
-                    const np = neighbors[n];
-                    if (np < 0 || np >= cw * ch || visited[np] || holeChecked[np]) continue;
-                    const nx = np % cw;
-                    if (Math.abs(nx - cx) > 1) continue;
-                    holeChecked[np] = 1;
-                    if (isBgPixel(np * 4, strictDist)) {
-                      compBuf[cTail++] = np;
-                    }
-                  }
-                }
-                if (cTail > 24) {
-                  for (let k = 0; k < cTail; k++) {
-                    const hp = compBuf[k];
-                    visited[hp] = 1;
-                    d[hp * 4 + 3] = 0;
-                  }
+                const p = y * cw + x;
+                if (visited[p] || checked[p]) continue;
+                const cnt = floodFill([p], innerLim, checked);
+                if (cnt > 24) {
+                  for (let k = 0; k < cnt; k++) { const hp = queue[k]; visited[hp] = 1; d[hp * 4 + 3] = 0; }
                 }
               }
             }
 
-            // 1px 羽化與邊緣色彩去污
+            // 3. 1px 羽化與色彩去污
             for (let y = 1; y < ch - 1; y++) {
               for (let x = 1; x < cw - 1; x++) {
                 const p = y * cw + x;
-                if (!visited[p]) {
-                  if (visited[p - 1] || visited[p + 1] || visited[p - cw] || visited[p + cw]) {
-                    const idx = p * 4;
-                    const alphaNorm = 0.65;
-                    d[idx] = Math.max(0, Math.min(255, Math.round((d[idx] - (1 - alphaNorm) * bgR) / alphaNorm)));
-                    d[idx + 1] = Math.max(0, Math.min(255, Math.round((d[idx + 1] - (1 - alphaNorm) * bgG) / alphaNorm)));
-                    d[idx + 2] = Math.max(0, Math.min(255, Math.round((d[idx + 2] - (1 - alphaNorm) * bgB) / alphaNorm)));
-                    d[idx + 3] = Math.min(d[idx + 3], 165);
-                  }
+                if (!visited[p] && (visited[p - 1] || visited[p + 1] || visited[p - cw] || visited[p + cw])) {
+                  const i = p * 4, a = 0.65;
+                  d[i]     = Math.max(0, Math.min(255, Math.round((d[i]     - (1 - a) * bgR) / a)));
+                  d[i + 1] = Math.max(0, Math.min(255, Math.round((d[i + 1] - (1 - a) * bgG) / a)));
+                  d[i + 2] = Math.max(0, Math.min(255, Math.round((d[i + 2] - (1 - a) * bgB) / a)));
+                  d[i + 3] = Math.min(d[i + 3], 165);
                 }
               }
             }
@@ -485,10 +411,8 @@
         for (let y = 0; y < ch; y++) {
           for (let x = 0; x < cw; x++) {
             if (d[(y * cw + x) * 4 + 3] > 30) {
-              if (x < minX) minX = x;
-              if (x > maxX) maxX = x;
-              if (y < minY) minY = y;
-              if (y > maxY) maxY = y;
+              if (x < minX) minX = x; if (x > maxX) maxX = x;
+              if (y < minY) minY = y; if (y > maxY) maxY = y;
             }
           }
         }
@@ -496,12 +420,7 @@
 
         frames.push({
           canvas: off,
-          bbox: {
-            minX, minY, maxX, maxY,
-            w: maxX - minX, h: maxY - minY,
-            anchorX: (minX + maxX) / 2,
-            anchorY: maxY
-          }
+          bbox: { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY, anchorX: (minX + maxX) / 2, anchorY: maxY }
         });
       }
     }
@@ -510,111 +429,68 @@
 
   function getOrProcessSheet(idx) {
     if (framesCache.has(idx)) return framesCache.get(idx);
-    const frames = processGridSheet(allSheets[idx], 2, 2, tolerance, 1024);
+    const frames = processGridSheet(allSheets[idx], 2, 2, CONFIG.TOLERANCE, 1024);
     framesCache.set(idx, frames);
     return frames;
   }
 
-  /* ---------------- 狀態持久化 ---------------- */
-  const SAVE_KEY = 'doll_house_pet_v1';
+  /* ---------------- 狀態持久化與視窗切換保護 ---------------- */
   const stats = { hunger: 80, thirst: 80, clean: 85, mood: 90 };
 
   function loadStats() {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return;
-      const saved = JSON.parse(raw);
-      const elapsedSec = Math.max(0, (Date.now() - (saved.ts || Date.now())) / 1000);
-      const decay = Math.min(55, elapsedSec * 0.008);
+      const saved = JSON.parse(localStorage.getItem(CONFIG.SAVE_KEY));
+      if (!saved) return;
+      const decay = Math.min(55, Math.max(0, (Date.now() - (saved.ts || Date.now())) / 1000) * 0.008);
       stats.hunger = Math.max(15, Math.min(100, (saved.hunger ?? 80) - decay));
       stats.thirst = Math.max(15, Math.min(100, (saved.thirst ?? 80) - decay * 1.2));
-      stats.clean = Math.max(20, Math.min(100, (saved.clean ?? 85) - decay * 0.75));
-      stats.mood = Math.max(25, Math.min(100, (saved.mood ?? 90) - decay * 0.65));
+      stats.clean  = Math.max(20, Math.min(100, (saved.clean  ?? 85) - decay * 0.75));
+      stats.mood   = Math.max(25, Math.min(100, (saved.mood   ?? 90) - decay * 0.65));
     } catch (e) {}
   }
 
   function saveStats() {
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({
-        hunger: stats.hunger,
-        thirst: stats.thirst,
-        clean: stats.clean,
-        mood: stats.mood,
-        ts: Date.now()
-      }));
+      localStorage.setItem(CONFIG.SAVE_KEY, JSON.stringify({ ...stats, ts: Date.now() }));
     } catch (e) {}
   }
   loadStats();
 
-  /* ---------------- 角色狀態、特效粒子與物理 ---------------- */
+  let lastT = performance.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) saveStats();
+    else lastT = performance.now();
+  });
+
+  /* ---------------- 角色狀態、統一特效池與互動邏輯 ---------------- */
   const pet = {
-    x: 0.5, y: 0.76,
-    tx: 0.5, ty: 0.76,
-    facing: -1,
-    state: 'idle',
-    stateTimer: 0,
+    x: 0.5, y: 0.76, tx: 0.5, ty: 0.76, facing: -1,
+    state: 'idle', stateTimer: 0,
     scaleX: 1, scaleY: 1, velScaleX: 0, velScaleY: 0,
-    jumpY: 0, jumpVy: 0,
-    pendingJump: false,
-    shakeTimer: 0,
+    jumpY: 0, jumpVy: 0, pendingJump: false, shakeTimer: 0,
     roam: false, roamTimer: 0
   };
 
-  let mode = 'normal';
-  let bowl = null;
-  let wand = { active: false, x: 0.5, y: 0.45 };
-  const hearts = [];
+  let mode = 'normal', bowl = null;
+  const wand = { active: false, x: 0.5, y: 0.45 };
   const bubbles = [];
-  const particles = [];       // 水花、食物碎屑、泡沫爆裂粒子
-  const waterRipples = [];    // 飲水同心圓漣漪
+  const effects = []; // 統一管理 heart / dot / ripple
 
-  // 手勢互動視覺狀態
-  let pokeVisual = null;      // { x, y, timer, maxTimer }
-  const petVisual = {
-    active: false,
-    x: 0, y: 0,
-    tilt: 0,
-    phase: 0,
-    alpha: 0
-  };
+  let pokeVisual = null;
+  const petVisual = { active: false, x: 0, y: 0, tilt: 0, phase: 0, alpha: 0 };
+  const rinseState = { active: false, x: 0.5, y: 0.65, timer: 0, minDuration: 1.35, maxDuration: 3.4, manualAim: false };
 
-  // 洗澡沖水演出狀態
-  const rinseState = {
-    active: false,
-    x: 0.5,
-    y: 0.65,
-    timer: 0,
-    minDuration: 1.35,
-    maxDuration: 3.4,
-    manualAim: false
-  };
+  const setState = (st, dur = 0) => { pet.state = st; pet.stateTimer = dur; };
+  const triggerJelly = (sx = 1.22, sy = 0.78) => { pet.scaleX = sx; pet.scaleY = sy; };
+  const triggerJump = (vy = -340) => { if (pet.jumpY === 0) { pet.jumpVy = vy; pet.scaleX = 0.86; pet.scaleY = 1.18; } };
 
-  function setState(st, duration = 0) {
-    pet.state = st;
-    pet.stateTimer = duration;
-  }
-
-  function triggerJelly(sx = 1.22, sy = 0.78) {
-    pet.scaleX = sx;
-    pet.scaleY = sy;
-  }
-
-  function triggerJump(vy = -340) {
-    if (pet.jumpY === 0) {
-      pet.jumpVy = vy;
-      pet.scaleX = 0.86;
-      pet.scaleY = 1.18;
-    }
+  function pushEffect(item) {
+    if (effects.length >= CONFIG.MAX_EFFECTS) effects.shift();
+    effects.push(item);
   }
 
   function spawnHeart(px, py) {
-    hearts.push({
-      x: px + (Math.random() - 0.5) * 36,
-      y: py - 20,
-      vy: -1.4 - Math.random() * 0.8,
-      life: 1,
-      size: 14 + Math.random() * 8
-    });
+    pushEffect({ kind: 'heart', x: px + (Math.random() - 0.5) * 36, y: py - 24, vy: -52 - Math.random() * 28, life: 1.05, maxLife: 1.05, size: 15 + Math.random() * 7 });
   }
 
   function spawnBubble(px, py) {
@@ -623,86 +499,58 @@
     bubbles.push({
       nox: (px - pet.x * W) / depth + (Math.random() - 0.5) * 26,
       noy: (py - pet.y * H) / depth + (Math.random() - 0.5) * 26,
-      baseR: 8 + Math.random() * 11,
-      alpha: 1,
-      hue: Math.floor(Math.random() * 360)
+      baseR: 8 + Math.random() * 11, alpha: 1, hue: Math.floor(Math.random() * 360)
     });
   }
 
   function spawnFoodCrumbs(bx, by, depth) {
-    const colors = ['#6d3b1e', '#8d4e27', '#4e2611', '#b56a38'];
+    const cols = ['#6d3b1e', '#8d4e27', '#4e2611', '#b56a38'];
     for (let i = 0; i < 6; i++) {
-      const angle = -Math.PI * (0.2 + Math.random() * 0.6);
-      const speed = (45 + Math.random() * 75) * depth;
-      particles.push({
-        type: 'crumb',
-        x: bx + (Math.random() - 0.5) * 24 * depth,
-        y: by - 16 * depth,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 35,
-        gravity: 340,
-        r: (2.2 + Math.random() * 2.2) * depth,
-        color: colors[i % colors.length],
-        life: 0.45 + Math.random() * 0.25,
-        maxLife: 0.7
-      });
+      const a = -Math.PI * (0.2 + Math.random() * 0.6), spd = (45 + Math.random() * 75) * depth;
+      pushEffect({ kind: 'dot', x: bx + (Math.random() - 0.5) * 24 * depth, y: by - 16 * depth, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 35, g: 340, r: (2.2 + Math.random() * 2) * depth, color: cols[i & 3], life: 0.55, maxLife: 0.55 });
     }
   }
 
   function spawnWaterDroplets(sx, sy, tx, ty, count = 3) {
     for (let i = 0; i < count; i++) {
-      const t = Math.random();
-      const ix = sx + (tx - sx) * t + (Math.random() - 0.5) * 18;
-      const iy = sy + (ty - sy) * t + (Math.random() - 0.5) * 14;
-      const isSplash = t > 0.7;
-      particles.push({
-        type: 'water',
-        x: ix,
-        y: iy,
-        vx: isSplash ? (Math.random() - 0.5) * 110 : (tx - sx) * 2.2 + (Math.random() - 0.5) * 25,
-        vy: isSplash ? -(30 + Math.random() * 75) : (ty - sy) * 2.2 + 40,
-        gravity: isSplash ? 320 : 120,
-        r: isSplash ? (2 + Math.random() * 2.4) : (1.6 + Math.random() * 1.8),
+      const t = Math.random(), splash = t > 0.7;
+      pushEffect({
+        kind: 'dot',
+        x: sx + (tx - sx) * t + (Math.random() - 0.5) * 18,
+        y: sy + (ty - sy) * t + (Math.random() - 0.5) * 14,
+        vx: splash ? (Math.random() - 0.5) * 110 : (tx - sx) * 2.2 + (Math.random() - 0.5) * 25,
+        vy: splash ? -(30 + Math.random() * 75) : (ty - sy) * 2.2 + 40,
+        g: splash ? 320 : 120,
+        r: (splash ? 2.1 : 1.7) + Math.random() * 1.8,
         color: 'rgba(185, 236, 255, 0.9)',
-        life: isSplash ? 0.35 : 0.22,
+        life: splash ? 0.35 : 0.22,
         maxLife: 0.35
       });
     }
   }
 
-  /* ---------------- 動態邊界碰撞與單指觸控事件 ---------------- */
-  let activePointerId = null;
-  let downX = 0, downY = 0, movedDist = 0, hitPetOnDown = false;
-
   function getDepthScale(ny) {
-    const t = Math.max(0, Math.min(1, (ny - 0.56) / 0.36));
-    return 0.65 + t * 0.52;
+    return 0.65 + Math.max(0, Math.min(1, (ny - 0.56) / 0.36)) * 0.52;
   }
 
   function getCurrentFrameMetrics() {
     if (spriteFrames.length < 4) return null;
-    const frameIdx = pet.state === 'purr' ? 1 : pet.state === 'surprised' ? 2 : pet.state === 'run' ? 3 : 0;
-    const f = spriteFrames[frameIdx];
+    const idx = pet.state === 'purr' ? 1 : pet.state === 'surprised' ? 2 : pet.state === 'run' ? 3 : 0;
+    const f = spriteFrames[idx];
     const depth = getDepthScale(pet.y);
-    const baseTargetH = H * 0.27 * depth;
-    const ratio = baseTargetH / f.bbox.h;
+    const ratio = (H * 0.27 * depth) / f.bbox.h;
     return { f, depth, ratio, drawW: f.bbox.w * ratio, drawH: f.bbox.h * ratio };
   }
 
   function isPointOnPet(px, py) {
-    const cx = pet.x * W;
-    const cy = pet.y * H + pet.jumpY;
     const m = getCurrentFrameMetrics();
     if (!m) return false;
-    const halfW = Math.max(46, m.drawW * 0.52);
-    const topY = cy - m.drawH * 1.06;
-    const bottomY = cy + 16;
-    return Math.abs(px - cx) <= halfW && py >= topY && py <= bottomY;
+    const cx = pet.x * W, cy = pet.y * H + pet.jumpY;
+    return Math.abs(px - cx) <= Math.max(46, m.drawW * 0.52) && py >= cy - m.drawH * 1.06 && py <= cy + 16;
   }
 
   function finishRinseSequence() {
-    rinseState.active = false;
-    rinseState.manualAim = false;
+    rinseState.active = rinseState.manualAim = false;
     bubbles.length = 0;
     stats.clean = Math.min(100, stats.clean + 25);
     stats.mood = Math.min(100, stats.mood + 5);
@@ -714,67 +562,37 @@
     spawnHeart(pet.x * W, pet.y * H - 55);
     saveStats();
 
-    // 甩水飛濺粒子
     const cx = pet.x * W, cy = pet.y * H - 45;
-    for (let i = 0; i < 14; i++) {
-      const ang = -Math.PI * Math.random();
-      const spd = 70 + Math.random() * 110;
-      particles.push({
-        type: 'water',
-        x: cx + (Math.random() - 0.5) * 40,
-        y: cy + (Math.random() - 0.5) * 30,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 40,
-        gravity: 340,
-        r: 2.4 + Math.random() * 2,
-        color: 'rgba(195, 240, 255, 0.92)',
-        life: 0.45,
-        maxLife: 0.45
-      });
+    for (let i = 0; i < 12; i++) {
+      const a = -Math.PI * Math.random(), spd = 70 + Math.random() * 110;
+      pushEffect({ kind: 'dot', x: cx + (Math.random() - 0.5) * 40, y: cy + (Math.random() - 0.5) * 30, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 40, g: 340, r: 2.6, color: 'rgba(195,240,255,0.92)', life: 0.45, maxLife: 0.45 });
     }
   }
+
+  /* ---------------- 單指觸控與 HUD 事件委派 ---------------- */
+  let activePointerId = null, downX = 0, downY = 0, movedDist = 0, hitPetOnDown = false;
 
   canvas.addEventListener('pointerdown', (e) => {
     if (activePointerId !== null) return;
     activePointerId = e.pointerId;
     unlockAudio();
     const rect = canvas.getBoundingClientRect();
-    const px = e.clientX - rect.left;
-    const py = e.clientY - rect.top;
+    const px = e.clientX - rect.left, py = e.clientY - rect.top;
     downX = px; downY = py; movedDist = 0;
     hitPetOnDown = isPointOnPet(px, py);
 
-    if (rinseState.active) {
-      rinseState.manualAim = true;
-      rinseState.x = px / W;
-      rinseState.y = py / H;
-      return;
-    }
-
-    if (mode === 'toy') {
-      wand.active = true;
-      wand.x = px / W; wand.y = py / H;
-    }
+    if (rinseState.active) { rinseState.manualAim = true; rinseState.x = px / W; rinseState.y = py / H; return; }
+    if (mode === 'toy') { wand.active = true; wand.x = px / W; wand.y = py / H; }
   });
 
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerId !== activePointerId) return;
     const rect = canvas.getBoundingClientRect();
-    const px = e.clientX - rect.left;
-    const py = e.clientY - rect.top;
-    const dx = px - downX;
-    const dy = py - downY;
-    const stepDist = Math.hypot(dx, dy);
-    movedDist += stepDist;
-    downX = px; downY = py;
+    const px = e.clientX - rect.left, py = e.clientY - rect.top;
+    const dx = px - downX, dy = py - downY, stepDist = Math.hypot(dx, dy);
+    movedDist += stepDist; downX = px; downY = py;
 
-    if (rinseState.active) {
-      rinseState.manualAim = true;
-      rinseState.x = px / W;
-      rinseState.y = py / H;
-      return;
-    }
-
+    if (rinseState.active) { rinseState.manualAim = true; rinseState.x = px / W; rinseState.y = py / H; return; }
     if (mode === 'toy') {
       wand.x = px / W; wand.y = py / H;
       if (stepDist > 2 && Math.random() < 0.35) {
@@ -783,25 +601,14 @@
       }
       return;
     }
-
     if (mode === 'bath' && isPointOnPet(px, py) && stepDist > 1.5) {
-      spawnBubble(px, py);
-      setState('purr', 0.45);
-      playPurr();
-      return;
+      spawnBubble(px, py); setState('purr', 0.45); playPurr(); return;
     }
-
     if (isPointOnPet(px, py) && movedDist > 12 && stepDist > 1.5) {
-      setState('purr', 0.45);
-      playPurr();
-      petVisual.active = true;
-      petVisual.x = px;
-      petVisual.y = py;
-      petVisual.alpha = 1;
-      const targetTilt = Math.max(-0.18, Math.min(0.18, dx * 0.025));
-      petVisual.tilt += (targetTilt - petVisual.tilt) * 0.35;
+      setState('purr', 0.45); playPurr();
+      petVisual.active = true; petVisual.x = px; petVisual.y = py; petVisual.alpha = 1;
+      petVisual.tilt += (Math.max(-0.18, Math.min(0.18, dx * 0.025)) - petVisual.tilt) * 0.35;
       petVisual.phase += stepDist * 0.12;
-
       if (Math.random() < 0.32) spawnHeart(px, py);
       stats.mood = Math.min(100, stats.mood + Math.min(0.35, stepDist * 0.015));
     } else if (!isPointOnPet(px, py)) {
@@ -813,15 +620,10 @@
     if (e.pointerId !== activePointerId) return;
     activePointerId = null;
     petVisual.active = false;
-
-    if (rinseState.active) {
-      rinseState.manualAim = false;
-      return;
-    }
+    if (rinseState.active) { rinseState.manualAim = false; return; }
 
     const rect = canvas.getBoundingClientRect();
-    const px = e.clientX - rect.left;
-    const py = e.clientY - rect.top;
+    const px = e.clientX - rect.left, py = e.clientY - rect.top;
 
     if (mode === 'toy') {
       pet.tx = Math.max(0.15, Math.min(0.85, px / W));
@@ -829,18 +631,13 @@
       pet.pendingJump = true;
       return;
     }
-
     if (movedDist < 14) {
       if (hitPetOnDown) {
-        setState('surprised', 1.1);
-        triggerJelly(1.26, 0.74);
-        playMeow();
+        setState('surprised', 1.1); triggerJelly(1.26, 0.74); playMeow();
         pokeVisual = { x: px, y: py, timer: 0.45, maxTimer: 0.45 };
-        stats.mood = Math.min(100, stats.mood + 1.5);
-        saveStats();
+        stats.mood = Math.min(100, stats.mood + 1.5); saveStats();
       } else if (py > H * 0.54 && py < H * 0.91 && mode === 'normal') {
-        bowl = null;
-        pet.pendingJump = false;
+        bowl = null; pet.pendingJump = false;
         pet.tx = Math.max(0.14, Math.min(0.86, px / W));
         pet.ty = Math.max(0.58, Math.min(0.89, py / H));
       }
@@ -851,133 +648,99 @@
   canvas.addEventListener('pointerup', handlePointerEnd);
   canvas.addEventListener('pointercancel', handlePointerEnd);
 
-  /* ---------------- 底部與頂部按鈕功能 ---------------- */
   function setMode(newMode) {
     mode = (mode === newMode) ? 'normal' : newMode;
-    if (mode !== 'bath') {
-      rinseState.active = false;
-      rinseState.manualAim = false;
-    }
+    if (mode !== 'bath') rinseState.active = rinseState.manualAim = false;
     document.getElementById('btn-bath').classList.toggle('active', mode === 'bath');
     document.getElementById('btn-toy').classList.toggle('active', mode === 'toy');
-    const btnRinse = document.getElementById('btn-rinse');
-    btnRinse.style.display = (mode === 'bath' && !rinseState.active) ? 'block' : 'none';
+    document.getElementById('btn-rinse').style.display = (mode === 'bath' && !rinseState.active) ? 'block' : 'none';
     wand.active = (mode === 'toy');
     if (mode !== 'toy') pet.pendingJump = false;
   }
 
-  document.getElementById('btn-feed').addEventListener('click', () => {
-    playPop(); setMode('normal');
-    bowl = { type: 'food', x: 0.34, y: 0.80, bites: 4, scale: 1, emptyTimer: 0 };
-    pet.tx = 0.45; pet.ty = 0.80;
+  document.getElementById('hud-top').addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    if (btn.id === 'btn-mute') {
+      isMuted = !isMuted;
+      btn.textContent = isMuted ? '🔇' : '🔊';
+      if (!isMuted) playPop();
+    } else if (btn.id === 'btn-switch' && allSheets.length > 1) {
+      unlockAudio();
+      sheetIdx = (sheetIdx + 1) % allSheets.length;
+      spriteFrames = getOrProcessSheet(sheetIdx);
+      triggerJelly(1.2, 0.8); playMeow();
+    }
   });
 
-  document.getElementById('btn-water').addEventListener('click', () => {
-    playPop(); setMode('normal');
-    bowl = { type: 'water', x: 0.66, y: 0.80, bites: 4, scale: 1, emptyTimer: 0 };
-    pet.tx = 0.54; pet.ty = 0.80;
-  });
-
-  document.getElementById('btn-bath').addEventListener('click', () => {
-    playPop(); setMode('bath');
-  });
-
-  document.getElementById('btn-rinse').addEventListener('click', () => {
-    if (rinseState.active) return;
-    unlockAudio();
-    playSplash(0.24);
-    rinseState.active = true;
-    rinseState.timer = 0;
-    rinseState.manualAim = false;
-    rinseState.x = pet.x;
-    rinseState.y = pet.y - 0.14;
-    document.getElementById('btn-rinse').style.display = 'none';
-  });
-
-  document.getElementById('btn-toy').addEventListener('click', () => {
-    playPop(); setMode('toy');
-    wand.x = 0.5; wand.y = 0.48;
-  });
-
-  document.getElementById('btn-roam').addEventListener('click', (e) => {
+  document.getElementById('hud-bottom').addEventListener('click', (e) => {
+    const btn = e.target.closest('.act-btn');
+    if (!btn) return;
     playPop();
-    pet.roam = !pet.roam;
-    e.currentTarget.classList.toggle('active', pet.roam);
-    pet.roamTimer = 0.2;
+    switch (btn.id) {
+      case 'btn-feed':
+        setMode('normal');
+        bowl = { type: 'food', x: 0.27, y: 0.81, bites: 4, scale: 1, emptyTimer: 0 };
+        pet.tx = 0.54; pet.ty = 0.77;
+        break;
+      case 'btn-water':
+        setMode('normal');
+        bowl = { type: 'water', x: 0.73, y: 0.81, bites: 4, scale: 1, emptyTimer: 0 };
+        pet.tx = 0.46; pet.ty = 0.77;
+        break;
+      case 'btn-bath': setMode('bath'); break;
+      case 'btn-toy':  setMode('toy'); wand.x = 0.5; wand.y = 0.48; break;
+      case 'btn-roam':
+        pet.roam = !pet.roam;
+        btn.classList.toggle('active', pet.roam);
+        pet.roamTimer = 0.2;
+        break;
+    }
   });
 
-  document.getElementById('btn-switch').addEventListener('click', () => {
-    if (allSheets.length <= 1) return;
-    unlockAudio();
-    sheetIdx = (sheetIdx + 1) % allSheets.length;
-    spriteFrames = getOrProcessSheet(sheetIdx);
-    triggerJelly(1.2, 0.8);
-    playMeow();
+  document.getElementById('btn-rinse').addEventListener('click', (e) => {
+    if (rinseState.active) return;
+    unlockAudio(); playSplash(0.24);
+    rinseState.active = true; rinseState.timer = 0; rinseState.manualAim = false;
+    rinseState.x = pet.x; rinseState.y = pet.y - 0.14;
+    e.currentTarget.style.display = 'none';
   });
 
   /* ---------------- HUD 髒檢查快取 ---------------- */
-  const hudRefs = {
-    hunger: { val: document.getElementById('val-hunger'), bar: document.getElementById('bar-hunger'), last: -1 },
-    thirst: { val: document.getElementById('val-thirst'), bar: document.getElementById('bar-thirst'), last: -1 },
-    clean:  { val: document.getElementById('val-clean'),  bar: document.getElementById('bar-clean'),  last: -1 },
-    mood:   { val: document.getElementById('val-mood'),   bar: document.getElementById('bar-mood'),   last: -1 }
-  };
+  const hudRefs = ['hunger', 'thirst', 'clean', 'mood'].reduce((acc, k) => {
+    acc[k] = { val: document.getElementById(`val-${k}`), bar: document.getElementById(`bar-${k}`), last: -1 };
+    return acc;
+  }, {});
 
   function syncHud() {
-    for (const key of ['hunger', 'thirst', 'clean', 'mood']) {
-      const rounded = Math.round(stats[key]);
-      const ref = hudRefs[key];
-      if (rounded !== ref.last) {
-        ref.last = rounded;
-        ref.val.textContent = rounded;
-        ref.bar.style.width = rounded + '%';
-      }
+    for (const k in hudRefs) {
+      const v = Math.round(stats[k]), ref = hudRefs[k];
+      if (v !== ref.last) { ref.last = v; ref.val.textContent = v; ref.bar.style.width = v + '%'; }
     }
   }
 
   /* ---------------- 遊戲主迴圈 ---------------- */
-  let lastT = performance.now();
-  let eatTimer = 0;
-  let saveTimer = 0;
+  let eatTimer = 0, saveTimer = 0;
 
   function update(dt) {
     stats.hunger = Math.max(0, stats.hunger - dt * 0.025);
     stats.thirst = Math.max(0, stats.thirst - dt * 0.032);
-    stats.clean = Math.max(0, stats.clean - dt * 0.018);
-    stats.mood = Math.max(0, stats.mood - dt * 0.020);
+    stats.clean  = Math.max(0, stats.clean  - dt * 0.018);
+    stats.mood   = Math.max(0, stats.mood   - dt * 0.020);
 
-    saveTimer += dt;
-    if (saveTimer >= 5.0) {
-      saveTimer = 0;
-      saveStats();
-    }
-
+    if ((saveTimer += dt) >= 5.0) { saveTimer = 0; saveStats(); }
     syncHud();
 
-    if (pet.roam && mode === 'normal' && !bowl) {
-      pet.roamTimer -= dt;
-      if (pet.roamTimer <= 0) {
-        pet.tx = 0.2 + Math.random() * 0.6;
-        pet.ty = 0.62 + Math.random() * 0.24;
-        pet.roamTimer = 3.2 + Math.random() * 2.5;
-      }
+    if (pet.roam && mode === 'normal' && !bowl && (pet.roamTimer -= dt) <= 0) {
+      pet.tx = 0.2 + Math.random() * 0.6;
+      pet.ty = 0.62 + Math.random() * 0.24;
+      pet.roamTimer = 3.2 + Math.random() * 2.5;
     }
 
-    if (pet.stateTimer > 0) {
-      pet.stateTimer -= dt;
-      if (pet.stateTimer <= 0 && pet.state !== 'run') {
-        pet.state = 'idle';
-      }
-    }
+    if (pet.stateTimer > 0 && (pet.stateTimer -= dt) <= 0 && pet.state !== 'run') pet.state = 'idle';
+    if (pet.shakeTimer > 0) pet.shakeTimer = Math.max(0, pet.shakeTimer - dt);
 
-    if (pet.shakeTimer > 0) {
-      pet.shakeTimer = Math.max(0, pet.shakeTimer - dt);
-    }
-
-    const dx = pet.tx - pet.x;
-    const dy = pet.ty - pet.y;
-    const dist = Math.hypot(dx, dy);
-
+    const dx = pet.tx - pet.x, dy = pet.ty - pet.y, dist = Math.hypot(dx, dy);
     if (dist > 0.008) {
       const speed = pet.pendingJump ? 0.56 : 0.36;
       pet.x += (dx / dist) * Math.min(dist, speed * dt);
@@ -987,528 +750,284 @@
     } else {
       if (pet.state === 'run' && pet.stateTimer <= 0) pet.state = 'idle';
       if (pet.pendingJump) {
-        pet.pendingJump = false;
-        triggerJump(-350);
-        playMeow();
-        stats.mood = Math.min(100, stats.mood + 3);
-        saveStats();
+        pet.pendingJump = false; triggerJump(-350); playMeow();
+        stats.mood = Math.min(100, stats.mood + 3); saveStats();
       }
     }
 
-    // 跳躍重力物理
     if (pet.jumpY < 0 || pet.jumpVy !== 0) {
-      pet.jumpY += pet.jumpVy * dt;
-      pet.jumpVy += 1100 * dt;
-      if (pet.jumpY >= 0) {
-        pet.jumpY = 0;
-        pet.jumpVy = 0;
-        triggerJelly(1.18, 0.82);
-      }
+      pet.jumpY += pet.jumpVy * dt; pet.jumpVy += 1100 * dt;
+      if (pet.jumpY >= 0) { pet.jumpY = pet.jumpVy = 0; triggerJelly(1.18, 0.82); }
     }
 
-    // 進食與喝水邏輯
     if (bowl) {
       bowl.scale += (1 - bowl.scale) * Math.min(1, dt * 14);
       if (bowl.bites <= 0) {
-        bowl.emptyTimer -= dt;
-        if (bowl.emptyTimer <= 0) {
-          bowl = null;
-          setState('purr', 1.2);
-          spawnHeart(pet.x * W, pet.y * H - 40);
+        if ((bowl.emptyTimer -= dt) <= 0) {
+          bowl = null; setState('purr', 1.2); spawnHeart(pet.x * W, pet.y * H - 40);
         }
-      } else if (dist <= 0.025) {
+      } else if (dist <= 0.032) {
         pet.facing = bowl.x > pet.x ? 1 : -1;
-        eatTimer -= dt;
-        if (eatTimer <= 0) {
-          eatTimer = 0.58;
-          bowl.bites--;
-          bowl.scale = 1.12;
-          triggerJelly(1.12, 0.88);
-          playEat(bowl.type === 'water');
+        if ((eatTimer -= dt) <= 0) {
+          eatTimer = 0.58; bowl.bites--; bowl.scale = 1.12;
+          triggerJelly(1.12, 0.88); playEat(bowl.type === 'water');
           const bDepth = getDepthScale(bowl.y);
           if (bowl.type === 'food') {
             stats.hunger = Math.min(100, stats.hunger + 8);
             spawnFoodCrumbs(bowl.x * W, bowl.y * H, bDepth);
           } else {
             stats.thirst = Math.min(100, stats.thirst + 8);
-            waterRipples.push({
-              x: bowl.x * W,
-              y: bowl.y * H - 30 * bDepth,
-              r: 4 * bDepth,
-              maxR: 26 * bDepth,
-              alpha: 0.9
-            });
+            pushEffect({ kind: 'ripple', x: bowl.x * W, y: bowl.y * H - 44 * bDepth, r: 4 * bDepth, maxR: 26 * bDepth, lw: 1.6 * bDepth, life: 0.65, maxLife: 0.65 });
           }
           saveStats();
-          if (bowl.bites <= 0) {
-            bowl.emptyTimer = 0.65;
-          }
+          if (bowl.bites <= 0) bowl.emptyTimer = 0.65;
         }
       }
     }
 
-    // 手持蓮蓬頭沖水演出與漸進清泡物理
     if (rinseState.active) {
       rinseState.timer += dt;
       playSplash(0.16);
-
       const m = getCurrentFrameMetrics();
-      const petH = m ? m.drawH : H * 0.25;
-      const petW = m ? m.drawW : W * 0.25;
+      const petH = m ? m.drawH : H * 0.25, petW = m ? m.drawW : W * 0.25;
 
       if (!rinseState.manualAim) {
-        const sweepT = rinseState.timer * 4.2;
-        const targetPx = pet.x * W + Math.sin(sweepT) * (petW * 0.42);
-        const targetPy = (pet.y * H - petH * 0.48) + Math.cos(sweepT * 0.5) * (petH * 0.28);
-        rinseState.x += ((targetPx / W) - rinseState.x) * Math.min(1, dt * 10);
-        rinseState.y += ((targetPy / H) - rinseState.y) * Math.min(1, dt * 10);
+        const swT = rinseState.timer * 4.2;
+        rinseState.x += (((pet.x * W + Math.sin(swT) * petW * 0.42) / W) - rinseState.x) * Math.min(1, dt * 10);
+        rinseState.y += (((pet.y * H - petH * 0.48 + Math.cos(swT * 0.5) * petH * 0.28) / H) - rinseState.y) * Math.min(1, dt * 10);
       }
 
-      const tx = rinseState.x * W;
-      const ty = rinseState.y * H;
-      const depth = getDepthScale(pet.y);
-      const nozzleX = tx + 52 * depth;
-      const nozzleY = ty - 62 * depth;
-      spawnWaterDroplets(nozzleX, nozzleY, tx, ty, 3);
+      const tx = rinseState.x * W, ty = rinseState.y * H, depth = getDepthScale(pet.y);
+      const sideSign = pet.x > 0.62 ? -1 : 1;
+      spawnWaterDroplets(tx + sideSign * 52 * depth, ty - 62 * depth, tx, ty, 3);
 
-      // 水柱衝擊泡泡物理
-      const px = pet.x * W, py = pet.y * H;
-      const washRadius = 64 * depth;
+      const px = pet.x * W, py = pet.y * H, washR = 64 * depth;
       for (let i = bubbles.length - 1; i >= 0; i--) {
-        const b = bubbles[i];
-        const bx = px + b.nox * depth;
-        const by = py + b.noy * depth + pet.jumpY;
-        const dToStream = Math.hypot(bx - tx, by - ty);
-
-        if (dToStream < washRadius) {
-          const force = 1 - (dToStream / washRadius);
-          b.noy += (70 + 80 * force) * dt;
-          b.nox += (bx >= tx ? 1 : -1) * 28 * force * dt;
-          b.baseR -= (14 + 16 * force) * dt;
-          b.alpha = Math.max(0, b.alpha - 1.6 * dt);
+        const b = bubbles[i], bx = px + b.nox * depth, by = py + b.noy * depth + pet.jumpY;
+        const dStream = Math.hypot(bx - tx, by - ty);
+        if (dStream < washR) {
+          const f = 1 - dStream / washR;
+          b.noy += (70 + 80 * f) * dt; b.nox += (bx >= tx ? 1 : -1) * 28 * f * dt;
+          b.baseR -= (14 + 16 * f) * dt; b.alpha = Math.max(0, b.alpha - 1.6 * dt);
         } else {
-          // 整體沖水環境微幅滑落
-          b.noy += 22 * dt;
-          b.baseR -= 3.5 * dt;
+          b.noy += 22 * dt; b.baseR -= 3.5 * dt;
         }
-
         if (b.baseR <= 2.2 || b.alpha <= 0.05) {
           bubbles.splice(i, 1);
-          particles.push({
-            type: 'water',
-            x: bx, y: by,
-            vx: (Math.random() - 0.5) * 45,
-            vy: -25 - Math.random() * 30,
-            gravity: 160,
-            r: 2.2,
-            color: 'rgba(255,255,255,0.85)',
-            life: 0.25,
-            maxLife: 0.25
-          });
+          pushEffect({ kind: 'dot', x: bx, y: by, vx: (Math.random() - 0.5) * 45, vy: -25 - Math.random() * 30, g: 160, r: 2.2, color: 'rgba(255,255,255,0.85)', life: 0.25, maxLife: 0.25 });
         }
       }
-
       if ((bubbles.length === 0 && rinseState.timer >= rinseState.minDuration) || rinseState.timer >= rinseState.maxDuration) {
         finishRinseSequence();
       }
     }
 
-    // 彈簧果凍物理
     const k = 160, damp = 12;
     pet.velScaleX += ((1 - pet.scaleX) * k - pet.velScaleX * damp) * dt;
     pet.velScaleY += ((1 - pet.scaleY) * k - pet.velScaleY * damp) * dt;
-    pet.scaleX += pet.velScaleX * dt;
-    pet.scaleY += pet.velScaleY * dt;
+    pet.scaleX += pet.velScaleX * dt; pet.scaleY += pet.velScaleY * dt;
 
-    // 手勢動畫更新
-    if (pokeVisual) {
-      pokeVisual.timer -= dt;
-      if (pokeVisual.timer <= 0) pokeVisual = null;
-    }
-    if (!petVisual.active && petVisual.alpha > 0) {
-      petVisual.alpha = Math.max(0, petVisual.alpha - dt * 4.2);
-    }
+    if (pokeVisual && (pokeVisual.timer -= dt) <= 0) pokeVisual = null;
+    if (!petVisual.active && petVisual.alpha > 0) petVisual.alpha = Math.max(0, petVisual.alpha - dt * 4.2);
 
-    // 愛心與通用物理粒子更新
-    for (let i = hearts.length - 1; i >= 0; i--) {
-      hearts[i].y += hearts[i].vy;
-      hearts[i].life -= dt * 0.9;
-      if (hearts[i].life <= 0) hearts.splice(i, 1);
-    }
-
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.vy += p.gravity * dt;
-      p.life -= dt;
-      if (p.life <= 0) particles.splice(i, 1);
-    }
-
-    for (let i = waterRipples.length - 1; i >= 0; i--) {
-      const r = waterRipples[i];
-      r.r += 34 * dt;
-      r.alpha -= 1.35 * dt;
-      if (r.alpha <= 0 || r.r >= r.maxR) waterRipples.splice(i, 1);
+    for (let i = effects.length - 1; i >= 0; i--) {
+      const e = effects[i];
+      e.life -= dt;
+      if (e.life <= 0) { effects.splice(i, 1); continue; }
+      if (e.kind === 'heart') e.y += e.vy * dt;
+      else if (e.kind === 'dot') { e.x += e.vx * dt; e.y += e.vy * dt; e.vy += e.g * dt; }
+      else if (e.kind === 'ripple') e.r = Math.min(e.maxR, e.r + 34 * dt);
     }
   }
 
-  /* ---------------- 道具、手勢與備援向量渲染 ---------------- */
+  /* ---------------- 渲染管線 ---------------- */
   function renderBowlOrFountain() {
     if (!bowl) return;
-    const bx = bowl.x * W;
-    const by = bowl.y * H;
-    const depth = getDepthScale(bowl.y);
-    const s = depth * (bowl.scale || 1);
+    const bx = bowl.x * W, by = bowl.y * H, s = getDepthScale(bowl.y) * (bowl.scale || 1);
 
     if (bowl.type === 'food') {
-      // 接觸陰影
       ctx.fillStyle = 'rgba(28, 16, 8, 0.26)';
-      ctx.beginPath();
-      ctx.ellipse(bx, by + 3 * s, 38 * s, 11 * s, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.ellipse(bx, by + 3 * s, 38 * s, 11 * s, 0, 0, Math.PI * 2); ctx.fill();
 
       if (propAssets.beefBowl && propAssets.beefBowl.length === 5) {
-        const idx = Math.max(0, Math.min(4, 4 - bowl.bites));
-        const f = propAssets.beefBowl[idx];
-        const targetW = 92 * s;
-        const ratio = targetW / f.bbox.w;
-        const drawW = f.canvas.width * ratio;
-        const drawH = f.canvas.height * ratio;
-        ctx.drawImage(
-          f.canvas,
-          bx - f.bbox.anchorX * ratio,
-          by - f.bbox.anchorY * ratio + 4 * s,
-          drawW,
-          drawH
-        );
+        const f = propAssets.beefBowl[Math.max(0, Math.min(4, 4 - bowl.bites))];
+        const ratio = (92 * s) / f.bbox.w;
+        ctx.drawImage(f.canvas, bx - f.bbox.anchorX * ratio, by - f.bbox.anchorY * ratio + 4 * s, f.canvas.width * ratio, f.canvas.height * ratio);
       } else {
-        // 向量備援：陶瓷碗 + 逐口遞減牛肉塊
-        ctx.save();
-        ctx.translate(bx, by);
-        ctx.scale(s, s);
-        ctx.fillStyle = '#c85a32';
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 32, 15, 0, 0, Math.PI);
-        ctx.fill();
-        ctx.fillStyle = '#f5ead6';
-        ctx.beginPath();
-        ctx.ellipse(0, -2, 32, 10, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#d9c5a6';
-        ctx.beginPath();
-        ctx.ellipse(0, -1, 27, 7.5, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        const cubeOffsets = [[-10, -3], [10, -3], [0, -7], [0, -1]];
+        ctx.save(); ctx.translate(bx, by); ctx.scale(s, s);
+        ctx.fillStyle = '#c85a32'; ctx.beginPath(); ctx.ellipse(0, 0, 32, 15, 0, 0, Math.PI); ctx.fill();
+        ctx.fillStyle = '#f5ead6'; ctx.beginPath(); ctx.ellipse(0, -2, 32, 10, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#d9c5a6'; ctx.beginPath(); ctx.ellipse(0, -1, 27, 7.5, 0, 0, Math.PI * 2); ctx.fill();
+        const cubes = [[-10, -3], [10, -3], [0, -7], [0, -1]];
         for (let i = 0; i < bowl.bites; i++) {
-          const [cx, cy] = cubeOffsets[i];
-          ctx.fillStyle = '#6e381c';
-          ctx.fillRect(cx - 8, cy - 8, 16, 11);
-          ctx.fillStyle = '#99532c';
-          ctx.fillRect(cx - 8, cy - 10, 16, 4);
+          ctx.fillStyle = '#6e381c'; ctx.fillRect(cubes[i][0] - 8, cubes[i][1] - 8, 16, 11);
+          ctx.fillStyle = '#99532c'; ctx.fillRect(cubes[i][0] - 8, cubes[i][1] - 10, 16, 4);
         }
         ctx.restore();
       }
     } else {
-      // 循環給水器
       ctx.fillStyle = 'rgba(24, 28, 36, 0.24)';
-      ctx.beginPath();
-      ctx.ellipse(bx, by + 3 * s, 42 * s, 12 * s, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.ellipse(bx, by + 3 * s, 42 * s, 12 * s, 0, 0, Math.PI * 2); ctx.fill();
 
-      let topWaterY = by - 36 * s;
-      let spoutX = bx;
-      let spoutY = by - 50 * s;
-
+      let topWaterY = by - 36 * s, spoutY = by - 50 * s;
       if (propAssets.fountain && propAssets.fountain.length > 0) {
-        const f = propAssets.fountain[0];
-        const targetW = 98 * s;
-        const ratio = targetW / f.bbox.w;
-        const drawW = f.canvas.width * ratio;
-        const drawH = f.canvas.height * ratio;
-        const visH = f.bbox.h * ratio;
-        ctx.drawImage(
-          f.canvas,
-          bx - f.bbox.anchorX * ratio,
-          by - f.bbox.anchorY * ratio + 4 * s,
-          drawW,
-          drawH
-        );
-        topWaterY = by - visH * 0.56;
-        spoutY = by - visH * 0.72;
+        const f = propAssets.fountain[0], ratio = (98 * s) / f.bbox.w, visH = f.bbox.h * ratio;
+        ctx.drawImage(f.canvas, bx - f.bbox.anchorX * ratio, by - f.bbox.anchorY * ratio + 4 * s, f.canvas.width * ratio, f.canvas.height * ratio);
+        topWaterY = by - visH * 0.56; spoutY = by - visH * 0.72;
       } else {
-        // 向量備援：藍色循環給水器
-        ctx.save();
-        ctx.translate(bx, by);
-        ctx.scale(s, s);
-        ctx.fillStyle = '#9acbe3';
-        ctx.beginPath();
-        ctx.roundRect(-36, -38, 72, 38, [8, 8, 18, 18]);
-        ctx.fill();
-        ctx.fillStyle = '#cbe7f5';
-        ctx.beginPath();
-        ctx.ellipse(0, -36, 36, 11, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#85bdd9';
-        ctx.fillRect(-4, -52, 8, 16);
+        ctx.save(); ctx.translate(bx, by); ctx.scale(s, s);
+        ctx.fillStyle = '#9acbe3'; ctx.beginPath(); ctx.roundRect(-36, -38, 72, 38, [8, 8, 18, 18]); ctx.fill();
+        ctx.fillStyle = '#cbe7f5'; ctx.beginPath(); ctx.ellipse(0, -36, 36, 11, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#85bdd9'; ctx.fillRect(-4, -52, 8, 16);
         ctx.restore();
       }
 
-      // 疊加動態湧泉弧線與循環水波
-      const now = performance.now();
-      const pulse = Math.sin(now * 0.009) * 2.5 * s;
+      const now = performance.now(), pulse = Math.sin(now * 0.009) * 2.5 * s;
       ctx.save();
-      ctx.strokeStyle = 'rgba(230, 248, 255, 0.85)';
-      ctx.lineWidth = 2.2 * s;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(spoutX, spoutY);
-      ctx.quadraticCurveTo(spoutX - 11 * s, spoutY - 8 * s - pulse, spoutX - 15 * s, topWaterY);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(spoutX + 3 * s, spoutY + 2 * s);
-      ctx.quadraticCurveTo(spoutX + 12 * s, spoutY - 6 * s + pulse, spoutX + 15 * s, topWaterY);
-      ctx.stroke();
-
-      // 水盤常駐微波紋
+      ctx.strokeStyle = 'rgba(230, 248, 255, 0.85)'; ctx.lineWidth = 2.2 * s; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(bx, spoutY); ctx.quadraticCurveTo(bx - 11 * s, spoutY - 8 * s - pulse, bx - 15 * s, topWaterY); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bx + 3 * s, spoutY + 2 * s); ctx.quadraticCurveTo(bx + 12 * s, spoutY - 6 * s + pulse, bx + 15 * s, topWaterY); ctx.stroke();
       const loopR = ((now * 0.018) % 16) * s;
-      ctx.strokeStyle = `rgba(255, 255, 255, ${0.55 * (1 - loopR / (16 * s))})`;
-      ctx.lineWidth = 1.2 * s;
-      ctx.beginPath();
-      ctx.ellipse(bx, topWaterY, loopR * 1.4, loopR * 0.45, 0, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // 飲水同心圓漣漪
-      for (const wr of waterRipples) {
-        ctx.strokeStyle = `rgba(255, 255, 255, ${wr.alpha})`;
-        ctx.lineWidth = 1.6 * s;
-        ctx.beginPath();
-        ctx.ellipse(wr.x, wr.y, wr.r * 1.35, wr.r * 0.45, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+      ctx.strokeStyle = `rgba(255,255,255,${0.55 * (1 - loopR / (16 * s))})`; ctx.lineWidth = 1.2 * s;
+      ctx.beginPath(); ctx.ellipse(bx, topWaterY, loopR * 1.4, loopR * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
   }
 
-  function renderTouchGestures() {
-    // 1. 點擊戳戳手勢（食指伸出）
-    if (pokeVisual) {
-      const progress = 1 - (pokeVisual.timer / pokeVisual.maxTimer);
-      const alpha = progress < 0.65 ? 1 : Math.max(0, 1 - (progress - 0.65) / 0.35);
-      const jabOffset = Math.sin(Math.min(1, progress / 0.35) * Math.PI) * 12;
-      const tilt = -0.14 + progress * 0.16;
-
-      ctx.save();
-      // 點擊擴散波紋
-      ctx.strokeStyle = `rgba(255, 245, 225, ${alpha * 0.85})`;
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.arc(pokeVisual.x, pokeVisual.y, 10 + progress * 38, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.globalAlpha = alpha;
-      ctx.translate(pokeVisual.x - jabOffset * 0.5, pokeVisual.y + jabOffset * 0.6);
-      ctx.rotate(tilt);
-
-      if (propAssets.poke && propAssets.poke.length > 0) {
-        const f = propAssets.poke[0];
-        const targetW = 78;
-        const ratio = targetW / f.bbox.w;
-        // 指尖位於左下側邊緣
-        const tipX = f.bbox.minX + f.bbox.w * 0.08;
-        const tipY = f.bbox.minY + f.bbox.h * 0.62;
-        ctx.drawImage(f.canvas, -tipX * ratio, -tipY * ratio, f.canvas.width * ratio, f.canvas.height * ratio);
-      } else {
-        // 向量備援：伸出食指
-        ctx.fillStyle = '#f7c59f';
-        ctx.strokeStyle = '#c98a63';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(0, -8, 44, 15, 7.5);
-        ctx.fill(); ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(36, 4, 14, 0, Math.PI * 2);
-        ctx.fill(); ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    // 2. 滑動撫摸手勢（五指張開手掌）
-    if (petVisual.alpha > 0.01) {
-      const bobY = Math.sin(petVisual.phase) * 3.5;
-      ctx.save();
-      ctx.globalAlpha = petVisual.alpha;
-      ctx.translate(petVisual.x, petVisual.y + bobY);
-      ctx.rotate(petVisual.tilt);
-
-      if (propAssets.pet && propAssets.pet.length > 0) {
-        const f = propAssets.pet[0];
-        const targetW = 86;
-        const ratio = targetW / f.bbox.w;
-        const palmX = f.bbox.minX + f.bbox.w * 0.44;
-        const palmY = f.bbox.minY + f.bbox.h * 0.54;
-        ctx.drawImage(f.canvas, -palmX * ratio, -palmY * ratio, f.canvas.width * ratio, f.canvas.height * ratio);
-      } else {
-        // 向量備援：手掌撫摸
-        ctx.fillStyle = '#f7c59f';
-        ctx.strokeStyle = '#c98a63';
-        ctx.lineWidth = 2;
-        for (let i = -2; i <= 1; i++) {
-          ctx.beginPath();
-          ctx.roundRect(-24 + i * 3, -10 + i * 7, 26, 7, 3.5);
-          ctx.fill(); ctx.stroke();
-        }
-        ctx.beginPath();
-        ctx.ellipse(6, 0, 18, 14, -0.3, 0, Math.PI * 2);
-        ctx.fill(); ctx.stroke();
-      }
-      ctx.restore();
-    }
-  }
-
-  function renderShowerRinse() {
-    if (!rinseState.active) return;
-    const tx = rinseState.x * W;
-    const ty = rinseState.y * H;
-    const depth = getDepthScale(pet.y);
-    const nozzleX = tx + 52 * depth;
-    const nozzleY = ty - 62 * depth;
-    const now = performance.now();
-
-    ctx.save();
-    // 動態水流線條
-    for (let i = 0; i < 7; i++) {
-      const spread = (i - 3) * 6.5 * depth;
-      const wave = Math.sin(now * 0.025 + i) * 3 * depth;
-      const grad = ctx.createLinearGradient(nozzleX, nozzleY, tx + spread, ty + 18 * depth);
-      grad.addColorStop(0, 'rgba(215, 246, 255, 0.85)');
-      grad.addColorStop(1, 'rgba(165, 228, 255, 0.08)');
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = (1.6 + (i % 2) * 0.8) * depth;
-      ctx.beginPath();
-      ctx.moveTo(nozzleX + spread * 0.35, nozzleY + spread * 0.25);
-      ctx.lineTo(tx + spread + wave, ty + 20 * depth);
-      ctx.stroke();
-    }
-
-    // 手持蓮蓬頭圖示
-    const tilt = Math.sin(now * 0.012) * 0.05;
-    ctx.translate(nozzleX, nozzleY);
-    ctx.rotate(tilt);
-
-    if (propAssets.shower && propAssets.shower.length > 0) {
-      const f = propAssets.shower[0];
-      const targetW = 148 * depth;
-      const ratio = targetW / f.bbox.w;
-      const headX = f.bbox.minX + f.bbox.w * 0.34;
-      const headY = f.bbox.minY + f.bbox.h * 0.36;
-      ctx.drawImage(f.canvas, -headX * ratio, -headY * ratio, f.canvas.width * ratio, f.canvas.height * ratio);
-    } else {
-      // 向量備援：手持蓮蓬頭
-      ctx.scale(depth, depth);
-      ctx.fillStyle = '#e3f2fd';
-      ctx.strokeStyle = '#64b5f6';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.roundRect(4, -6, 54, 13, 6);
-      ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#4fc3f7';
-      ctx.beginPath();
-      ctx.ellipse(-4, 0, 14, 22, -0.45, 0, Math.PI * 2);
-      ctx.fill(); ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  /* ---------------- 主渲染迴圈 ---------------- */
-  function render() {
-    ctx.clearRect(0, 0, W, H);
-    if (!bgImg || spriteFrames.length < 4) return;
-
-    if (bgCache) {
-      ctx.drawImage(bgCache, 0, 0, W, H);
-    }
-
-    renderBowlOrFountain();
-
-    const m = getCurrentFrameMetrics();
+  function renderPetAndBubbles(m) {
     const { f, depth, ratio } = m;
     const px = pet.x * W, py = pet.y * H;
-
-    const hop = (pet.state === 'run') ? Math.abs(Math.sin(performance.now() * 0.014)) * 12 * depth : 0;
+    const hop = pet.state === 'run' ? Math.abs(Math.sin(performance.now() * 0.014)) * 12 * depth : 0;
     const breathe = (pet.state === 'idle' || pet.state === 'purr') ? Math.sin(performance.now() * 0.004) * 0.018 : 0;
     const shakeX = pet.shakeTimer > 0 ? Math.sin(pet.shakeTimer * 68) * 8 * depth * (pet.shakeTimer / 0.68) : 0;
-    const jumpScaleShadow = Math.max(0.55, 1 + pet.jumpY / 260);
+    const shadowScale = Math.max(0.55, 1 + pet.jumpY / 260);
 
-    // 接觸陰影
     ctx.fillStyle = 'rgba(35, 22, 12, 0.25)';
     ctx.beginPath();
-    ctx.ellipse(px + shakeX * 0.4, py + 2, (f.bbox.w * ratio * 0.42 * jumpScaleShadow), 11 * depth * jumpScaleShadow, 0, 0, Math.PI * 2);
+    ctx.ellipse(px + shakeX * 0.4, py + 2, f.bbox.w * ratio * 0.42 * shadowScale, 11 * depth * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 寵物角色
     ctx.save();
     ctx.translate(px + shakeX, py - hop + pet.jumpY);
     ctx.scale(pet.facing * -1 * pet.scaleX * (1 - breathe), pet.scaleY * (1 + breathe));
-
-    const drawW = f.canvas.width * ratio;
-    const drawH = f.canvas.height * ratio;
-    const offsetX = -f.bbox.anchorX * ratio;
-    const offsetY = -f.bbox.anchorY * ratio;
-    ctx.drawImage(f.canvas, offsetX, offsetY, drawW, drawH);
+    ctx.drawImage(f.canvas, -f.bbox.anchorX * ratio, -f.bbox.anchorY * ratio, f.canvas.width * ratio, f.canvas.height * ratio);
     ctx.restore();
 
-    // 洗澡泡泡
     for (const b of bubbles) {
-      const bx = px + shakeX + b.nox * depth;
-      const by = py + b.noy * depth + pet.jumpY;
-      const br = Math.max(1, b.baseR * depth);
       ctx.save();
       ctx.globalAlpha = b.alpha;
-      ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2);
-      ctx.fillStyle = `hsla(${b.hue}, 85%, 78%, 0.42)`;
-      ctx.fill();
-      ctx.lineWidth = 1.2;
-      ctx.strokeStyle = 'rgba(255,255,255,0.78)';
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 物理粒子（水珠、食物碎屑）
-    for (const p of particles) {
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-      ctx.fillStyle = p.color;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(px + shakeX + b.nox * depth, py + b.noy * depth + pet.jumpY, Math.max(1, b.baseR * depth), 0, Math.PI * 2);
+      ctx.fillStyle = `hsla(${b.hue}, 85%, 78%, 0.42)`; ctx.fill();
+      ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(255,255,255,0.78)'; ctx.stroke();
       ctx.restore();
     }
+  }
 
-    // 愛心粒子
-    for (const h of hearts) {
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+    if (!bgImg || spriteFrames.length < 4) return;
+    if (bgCache) ctx.drawImage(bgCache, 0, 0, W, H);
+
+    const m = getCurrentFrameMetrics();
+    if (bowl && bowl.y <= pet.y) { renderBowlOrFountain(); renderPetAndBubbles(m); }
+    else { renderPetAndBubbles(m); if (bowl) renderBowlOrFountain(); }
+
+    // 統一特效繪製（粒子、漣漪、離屏愛心圖章）
+    for (const e of effects) {
+      const a = Math.max(0, e.life / e.maxLife);
       ctx.save();
-      ctx.globalAlpha = Math.max(0, h.life);
-      ctx.font = `${Math.round(h.size)}px sans-serif`;
-      ctx.fillText('❤️', h.x, h.y);
+      ctx.globalAlpha = a;
+      if (e.kind === 'dot') {
+        ctx.fillStyle = e.color;
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
+      } else if (e.kind === 'ripple') {
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = e.lw;
+        ctx.beginPath(); ctx.ellipse(e.x, e.y, e.r * 1.35, e.r * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+      } else if (e.kind === 'heart') {
+        const s = e.size * 2;
+        ctx.drawImage(heartStamp, e.x - s * 0.5, e.y - s * 0.5, s, s);
+      }
       ctx.restore();
     }
 
-    // 逗貓棒
     if (wand.active) {
       const wx = wand.x * W, wy = wand.y * H;
       ctx.save();
       ctx.strokeStyle = '#d7ccc8'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(W * 0.95, H * 0.85); ctx.lineTo(wx, wy); ctx.stroke();
-      ctx.font = '32px sans-serif';
-      ctx.fillText('🪶', wx - 16, wy + 10);
+      ctx.font = '32px sans-serif'; ctx.fillText('🪶', wx - 16, wy + 10);
       ctx.restore();
     }
 
-    renderShowerRinse();
-    renderTouchGestures();
+    // 蓮蓬頭沖水（依寵物位置自適應左右進場）
+    if (rinseState.active) {
+      const tx = rinseState.x * W, ty = rinseState.y * H, depth = getDepthScale(pet.y);
+      const fromLeft = pet.x > 0.62, sideSign = fromLeft ? -1 : 1;
+      const nozzleX = tx + sideSign * 52 * depth, nozzleY = ty - 62 * depth;
+      const now = performance.now();
+
+      ctx.save();
+      for (let i = 0; i < 7; i++) {
+        const spread = (i - 3) * 6.5 * depth, wave = Math.sin(now * 0.025 + i) * 3 * depth;
+        const grad = ctx.createLinearGradient(nozzleX, nozzleY, tx + spread, ty + 18 * depth);
+        grad.addColorStop(0, 'rgba(215,246,255,0.85)'); grad.addColorStop(1, 'rgba(165,228,255,0.08)');
+        ctx.strokeStyle = grad; ctx.lineWidth = (1.6 + (i & 1) * 0.8) * depth;
+        ctx.beginPath(); ctx.moveTo(nozzleX + spread * 0.35, nozzleY + spread * 0.25); ctx.lineTo(tx + spread + wave, ty + 20 * depth); ctx.stroke();
+      }
+      ctx.translate(nozzleX, nozzleY);
+      if (fromLeft) ctx.scale(-1, 1);
+      ctx.rotate(Math.sin(now * 0.012) * 0.05);
+
+      if (propAssets.shower && propAssets.shower.length > 0) {
+        const f = propAssets.shower[0], ratio = (148 * depth) / f.bbox.w;
+        ctx.drawImage(f.canvas, -(f.bbox.minX + f.bbox.w * 0.34) * ratio, -(f.bbox.minY + f.bbox.h * 0.36) * ratio, f.canvas.width * ratio, f.canvas.height * ratio);
+      } else {
+        ctx.scale(depth, depth);
+        ctx.fillStyle = '#e3f2fd'; ctx.strokeStyle = '#64b5f6'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.roundRect(4, -6, 54, 13, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#4fc3f7'; ctx.beginPath(); ctx.ellipse(-4, 0, 14, 22, -0.45, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 觸控手勢圖示（食指戳戳 / 手掌撫摸）
+    if (pokeVisual) {
+      const p = 1 - pokeVisual.timer / pokeVisual.maxTimer;
+      const a = p < 0.65 ? 1 : Math.max(0, 1 - (p - 0.65) / 0.35);
+      const jab = Math.sin(Math.min(1, p / 0.35) * Math.PI) * 12;
+      ctx.save();
+      ctx.strokeStyle = `rgba(255,245,225,${a * 0.85})`; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(pokeVisual.x, pokeVisual.y, 10 + p * 38, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = a;
+      ctx.translate(pokeVisual.x - jab * 0.5, pokeVisual.y + jab * 0.6);
+      ctx.rotate(-0.14 + p * 0.16);
+      if (propAssets.poke && propAssets.poke.length > 0) {
+        const f = propAssets.poke[0], ratio = 78 / f.bbox.w;
+        ctx.drawImage(f.canvas, -(f.bbox.minX + f.bbox.w * 0.08) * ratio, -(f.bbox.minY + f.bbox.h * 0.62) * ratio, f.canvas.width * ratio, f.canvas.height * ratio);
+      } else {
+        ctx.fillStyle = '#f7c59f'; ctx.strokeStyle = '#c98a63'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(0, -8, 44, 15, 7.5); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(36, 4, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    if (petVisual.alpha > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = petVisual.alpha;
+      ctx.translate(petVisual.x, petVisual.y + Math.sin(petVisual.phase) * 3.5);
+      ctx.rotate(petVisual.tilt);
+      if (propAssets.pet && propAssets.pet.length > 0) {
+        const f = propAssets.pet[0], ratio = 86 / f.bbox.w;
+        ctx.drawImage(f.canvas, -(f.bbox.minX + f.bbox.w * 0.44) * ratio, -(f.bbox.minY + f.bbox.h * 0.54) * ratio, f.canvas.width * ratio, f.canvas.height * ratio);
+      } else {
+        ctx.fillStyle = '#f7c59f'; ctx.strokeStyle = '#c98a63'; ctx.lineWidth = 2;
+        for (let i = -2; i <= 1; i++) { ctx.beginPath(); ctx.roundRect(-24 + i * 3, -10 + i * 7, 26, 7, 3.5); ctx.fill(); ctx.stroke(); }
+        ctx.beginPath(); ctx.ellipse(6, 0, 18, 14, -0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   function loop(now) {
@@ -1520,72 +1039,65 @@
   }
   requestAnimationFrame(loop);
 
-  /* ---------------- 核心秒開管線 + 背景靜默延遲載入 ---------------- */
+  /* ---------------- 核心秒開管線 + 分幀非同步去背佇列 ---------------- */
   const loadingScreen = document.getElementById('loading-screen');
   const loadingText = document.getElementById('loading-text');
-  const loadingSpinner = document.getElementById('loading-spinner');
-  const btnRetry = document.getElementById('btn-retry');
-  let loadedCount = 0;
-  const loadedUrls = new Set();
-  const errorLogs = [];
+  let loadedCount = 0, preferredExt = 'webp';
+  const loadedUrls = new Set(), errorLogs = [];
 
-  function decodeBlobViaImg(blob) {
-    return new Promise((resolve) => {
-      const url = URL.createObjectURL(blob);
-      const img = new Image();
-      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
-      img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
-      img.src = url;
-    });
+  const taskQueue = [];
+  let taskRunning = false;
+  function enqueueTask(fn) {
+    taskQueue.push(fn);
+    if (!taskRunning) {
+      taskRunning = true;
+      requestAnimationFrame(function drain() {
+        const job = taskQueue.shift();
+        if (job) job();
+        if (taskQueue.length) requestAnimationFrame(drain);
+        else taskRunning = false;
+      });
+    }
   }
 
-  function downscaleSourceToCanvas(source, maxSide) {
-    const sw = source.naturalWidth || source.width;
-    const sh = source.naturalHeight || source.height;
+  function downscaleToCanvas(src, maxSide) {
+    const sw = src.naturalWidth || src.width, sh = src.naturalHeight || src.height;
     const longest = Math.max(sw, sh);
-    if (longest <= maxSide) return source;
-    const scale = maxSide / longest;
-    const off = document.createElement('canvas');
-    off.width = Math.round(sw * scale);
-    off.height = Math.round(sh * scale);
-    off.getContext('2d').drawImage(source, 0, 0, off.width, off.height);
-    if (typeof source.close === 'function') source.close();
+    if (longest <= maxSide) return src;
+    const scale = maxSide / longest, off = document.createElement('canvas');
+    off.width = Math.round(sw * scale); off.height = Math.round(sh * scale);
+    off.getContext('2d').drawImage(src, 0, 0, off.width, off.height);
+    if (typeof src.close === 'function') src.close();
     return off;
   }
 
   async function fetchAndDecode(src, maxSide, recordError = true) {
     if (loadedUrls.has(src)) return null;
-    const cleanName = src.replace('./', '');
+    const clean = src.replace('./', '');
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 25000);
-      const res = await fetch(src, { signal: controller.signal });
+      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 25000);
+      const res = await fetch(src, { signal: ctrl.signal });
       clearTimeout(timer);
-
-      if (!res.ok) {
-        if (recordError && res.status !== 404) errorLogs.push(`${cleanName}: HTTP ${res.status}`);
-        return null;
-      }
+      if (!res.ok) { if (recordError && res.status !== 404) errorLogs.push(`${clean}: HTTP ${res.status}`); return null; }
       const blob = await res.blob();
       if (typeof createImageBitmap === 'function') {
         try {
-          const rawBmp = await createImageBitmap(blob);
-          const scaled = downscaleSourceToCanvas(rawBmp, maxSide);
+          const bmp = await createImageBitmap(blob);
           loadedUrls.add(src);
-          return scaled;
-        } catch (e1) {}
+          return downscaleToCanvas(bmp, maxSide);
+        } catch (e) {}
       }
-      const fallbackImg = await decodeBlobViaImg(blob);
-      if (!fallbackImg) {
-        if (recordError) errorLogs.push(`${cleanName}: 瀏覽器解碼失敗`);
-        return null;
-      }
+      const img = await new Promise((resolve) => {
+        const u = URL.createObjectURL(blob), el = new Image();
+        el.onload = () => { URL.revokeObjectURL(u); resolve(el); };
+        el.onerror = () => { URL.revokeObjectURL(u); resolve(null); };
+        el.src = u;
+      });
+      if (!img) { if (recordError) errorLogs.push(`${clean}: 解碼失敗`); return null; }
       loadedUrls.add(src);
-      return downscaleSourceToCanvas(fallbackImg, maxSide);
+      return downscaleToCanvas(img, maxSide);
     } catch (err) {
-      if (recordError) {
-        errorLogs.push(`${cleanName}: ${err.name === 'AbortError' ? '連線逾時' : (err.message || '網路錯誤')}`);
-      }
+      if (recordError) errorLogs.push(`${clean}: ${err.name === 'AbortError' ? '連線逾時' : (err.message || '網路錯誤')}`);
       return null;
     }
   }
@@ -1597,6 +1109,8 @@
         if (countProgress) {
           loadedCount++;
           loadingText.textContent = `正在載入客廳與角色圖檔 (${loadedCount}/2)...`;
+          if (src.endsWith('.png')) preferredExt = 'png';
+          else if (src.endsWith('.webp')) preferredExt = 'webp';
         }
         return img;
       }
@@ -1604,73 +1118,46 @@
     return null;
   }
 
+  const orderedUrls = (base) => preferredExt === 'png' ? [`./${base}.png`, `./${base}.webp`] : [`./${base}.webp`, `./${base}.png`];
+
   function startBackgroundLazyLoad() {
-    const runLazy = () => {
-      // 1. 額外寵物角色表
-      const extraPets = ['./dog_sheet.webp', './dog_sheet.png', './cat_sheet.webp', './cat_sheet.png'];
-      for (const src of extraPets) {
-        if (!loadedUrls.has(src)) {
-          fetchAndDecode(src, 1024, false).then((extraImg) => {
-            if (extraImg) {
-              allSheets.push(extraImg);
-              if (allSheets.length > 1) {
-                document.getElementById('btn-switch').style.display = 'block';
-              }
-            }
-          });
-        }
-      }
-
-      // 2. 5 項互動 props（優先 .webp，自動降級 .png）
-      const propSpecs = [
-        { key: 'poke',     urls: ['./hand_poke.webp', './hand_poke.png'],           cols: 1, rows: 1, maxSide: 512 },
-        { key: 'pet',      urls: ['./hand_pet.webp', './hand_pet.png'],             cols: 1, rows: 1, maxSide: 512 },
-        { key: 'shower',   urls: ['./hand_shower.webp', './hand_shower.png'],       cols: 1, rows: 1, maxSide: 640 },
-        { key: 'beefBowl', urls: ['./beef_bowl_sheet.webp', './beef_bowl_sheet.png'], cols: 5, rows: 1, maxSide: 1280 },
-        { key: 'fountain', urls: ['./water_fountain.webp', './water_fountain.png'], cols: 1, rows: 1, maxSide: 640 }
-      ];
-
-      for (const spec of propSpecs) {
-        loadFirstAvailable(spec.urls, spec.maxSide, false).then((img) => {
+    const run = () => {
+      for (const base of CONFIG.EXTRA_PET_BASES) {
+        loadFirstAvailable(orderedUrls(base), 1024, false).then((img) => {
           if (img) {
-            propAssets[spec.key] = processGridSheet(img, spec.cols, spec.rows, 22, spec.maxSide);
+            allSheets.push(img);
+            if (allSheets.length > 1) document.getElementById('btn-switch').style.display = 'block';
           }
         });
       }
+      for (const spec of CONFIG.PROPS) {
+        loadFirstAvailable(orderedUrls(spec.base), spec.maxSide, false).then((img) => {
+          if (img) enqueueTask(() => { propAssets[spec.key] = processGridSheet(img, spec.cols, spec.rows, CONFIG.TOLERANCE, spec.maxSide); });
+        });
+      }
     };
-
-    if (typeof requestIdleCallback === 'function') {
-      requestIdleCallback(runLazy, { timeout: 600 });
-    } else {
-      setTimeout(runLazy, 60);
-    }
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 600 });
+    else setTimeout(run, 60);
   }
 
-  // 核心開局載入（僅需客廳背景 + 主角色 2 張圖）
   Promise.all([
-    loadFirstAvailable(['./1797163576685.png', './bg.webp', './bg.png', './bg.jpg'], 1080, true),
-    loadFirstAvailable(['./1797164321685.png', './cat_sheet.webp', './cat_sheet.png', './dog_sheet.webp', './dog_sheet.png'], 1024, true)
+    loadFirstAvailable(CONFIG.BG_CANDIDATES, 1080, true),
+    loadFirstAvailable(CONFIG.PRIMARY_PETS, 1024, true)
   ]).then(([img1, img2]) => {
-    const valid = [img1, img2].filter(Boolean);
-    for (const img of valid) {
-      const nw = img.naturalWidth || img.width;
-      const nh = img.naturalHeight || img.height;
+    for (const img of [img1, img2].filter(Boolean)) {
+      const nw = img.naturalWidth || img.width, nh = img.naturalHeight || img.height;
       if (nh > nw * 1.2 && !bgImg) bgImg = img;
-      else if (nh <= nw * 1.2) {
-        allSheets.push(img);
-      }
+      else if (nh <= nw * 1.2) allSheets.push(img);
     }
-
     if (bgImg && allSheets.length > 0) {
       rebuildBgCache(true);
       spriteFrames = getOrProcessSheet(0);
       loadingScreen.classList.add('hidden');
       startBackgroundLazyLoad();
     } else {
-      loadingSpinner.style.display = 'none';
-      const detail = errorLogs.slice(0, 2).join(' | ');
-      loadingText.innerHTML = `圖片載入異常<br><span style="font-size:11px;color:#ffab91;">${detail || '找不到預設圖檔 (404)'}</span>`;
-      btnRetry.style.display = 'block';
+      document.getElementById('loading-spinner').style.display = 'none';
+      loadingText.innerHTML = `圖片載入異常<br><span style="font-size:11px;color:#ffab91;">${errorLogs.slice(0, 2).join(' | ') || '找不到預設圖檔 (404)'}</span>`;
+      document.getElementById('btn-retry').style.display = 'block';
     }
   });
 })();
