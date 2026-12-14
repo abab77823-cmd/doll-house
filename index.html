@@ -316,7 +316,6 @@
     const frames = [];
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
-        // 起訖座標四捨五入，消除非整除寬度累積誤差
         const x0 = Math.round((col * sw) / cols), x1 = Math.round(((col + 1) * sw) / cols);
         const y0 = Math.round((row * sh) / rows), y1 = Math.round(((row + 1) * sh) / rows);
         const cw = x1 - x0, ch = y1 - y0;
@@ -368,7 +367,6 @@
               return tail;
             };
 
-            // 1. 外圍 2px 邊緣泛洪去背
             const edgeSeeds = [];
             for (let m = 0; m < 2; m++) {
               for (let x = 0; x < cw; x++) edgeSeeds.push(m * cw + x, (ch - 1 - m) * cw + x);
@@ -377,7 +375,6 @@
             const outerCount = floodFill(edgeSeeds, maxDist, visited);
             for (let k = 0; k < outerCount; k++) d[queue[k] * 4 + 3] = 0;
 
-            // 2. 內部大型封閉背景孔洞清除（面積 > 24px）
             const innerLim = maxDist * 0.76;
             for (let y = 2; y < ch - 2; y++) {
               for (let x = 2; x < cw - 2; x++) {
@@ -390,7 +387,6 @@
               }
             }
 
-            // 3. 1px 羽化與色彩去污
             for (let y = 1; y < ch - 1; y++) {
               for (let x = 1; x < cw - 1; x++) {
                 const p = y * cw + x;
@@ -474,7 +470,7 @@
   let mode = 'normal', bowl = null;
   const wand = { active: false, x: 0.5, y: 0.45 };
   const bubbles = [];
-  const effects = []; // 統一管理 heart / dot / ripple
+  const effects = [];
 
   let pokeVisual = null;
   const petVisual = { active: false, x: 0, y: 0, tilt: 0, phase: 0, alpha: 0 };
@@ -533,13 +529,36 @@
     return 0.65 + Math.max(0, Math.min(1, (ny - 0.56) / 0.36)) * 0.52;
   }
 
-  function getCurrentFrameMetrics() {
+  function getCurrentFrameMetrics(overrideY = pet.y) {
     if (spriteFrames.length < 4) return null;
     const idx = pet.state === 'purr' ? 1 : pet.state === 'surprised' ? 2 : pet.state === 'run' ? 3 : 0;
     const f = spriteFrames[idx];
-    const depth = getDepthScale(pet.y);
-    const ratio = (H * 0.27 * depth) / f.bbox.h;
+    const depth = getDepthScale(overrideY);
+    const maxAllowedW = W * 0.64;
+    const baseTargetH = H * 0.27 * depth;
+    const ratio = Math.min(baseTargetH / f.bbox.h, maxAllowedW / f.bbox.w);
     return { f, depth, ratio, drawW: f.bbox.w * ratio, drawH: f.bbox.h * ratio };
+  }
+
+  // 依據角色實際寬度計算停靠座標，讓鼻尖剛好貼齊碗緣內側而不遮擋食物/水盆
+  function dockPetToBowl() {
+    if (!bowl) return;
+    const dockY = 0.76;
+    const m = getCurrentFrameMetrics(dockY);
+    const petHalfNormW = m ? (m.drawW * 0.5) / W : 0.22;
+    const bowlHalfNormW = ((bowl.type === 'food' ? 44 : 47) * getDepthScale(bowl.y)) / W;
+    const gap = bowlHalfNormW + petHalfNormW - 0.02;
+
+    pet.ty = dockY;
+    if (bowl.type === 'food') {
+      bowl.x = 0.20;
+      bowl.y = 0.83;
+      pet.tx = Math.min(0.75, bowl.x + gap);
+    } else {
+      bowl.x = 0.80;
+      bowl.y = 0.83;
+      pet.tx = Math.max(0.25, bowl.x - gap);
+    }
   }
 
   function isPointOnPet(px, py) {
@@ -669,6 +688,7 @@
       unlockAudio();
       sheetIdx = (sheetIdx + 1) % allSheets.length;
       spriteFrames = getOrProcessSheet(sheetIdx);
+      if (bowl) dockPetToBowl();
       triggerJelly(1.2, 0.8); playMeow();
     }
   });
@@ -680,13 +700,13 @@
     switch (btn.id) {
       case 'btn-feed':
         setMode('normal');
-        bowl = { type: 'food', x: 0.27, y: 0.81, bites: 4, scale: 1, emptyTimer: 0 };
-        pet.tx = 0.54; pet.ty = 0.77;
+        bowl = { type: 'food', x: 0.20, y: 0.83, bites: 4, scale: 1, emptyTimer: 0 };
+        dockPetToBowl();
         break;
       case 'btn-water':
         setMode('normal');
-        bowl = { type: 'water', x: 0.73, y: 0.81, bites: 4, scale: 1, emptyTimer: 0 };
-        pet.tx = 0.46; pet.ty = 0.77;
+        bowl = { type: 'water', x: 0.80, y: 0.83, bites: 4, scale: 1, emptyTimer: 0 };
+        dockPetToBowl();
         break;
       case 'btn-bath': setMode('bath'); break;
       case 'btn-toy':  setMode('toy'); wand.x = 0.5; wand.y = 0.48; break;
@@ -933,7 +953,6 @@
     if (bowl && bowl.y <= pet.y) { renderBowlOrFountain(); renderPetAndBubbles(m); }
     else { renderPetAndBubbles(m); if (bowl) renderBowlOrFountain(); }
 
-    // 統一特效繪製（粒子、漣漪、離屏愛心圖章）
     for (const e of effects) {
       const a = Math.max(0, e.life / e.maxLife);
       ctx.save();
@@ -960,7 +979,6 @@
       ctx.restore();
     }
 
-    // 蓮蓬頭沖水（依寵物位置自適應左右進場）
     if (rinseState.active) {
       const tx = rinseState.x * W, ty = rinseState.y * H, depth = getDepthScale(pet.y);
       const fromLeft = pet.x > 0.62, sideSign = fromLeft ? -1 : 1;
@@ -991,7 +1009,6 @@
       ctx.restore();
     }
 
-    // 觸控手勢圖示（食指戳戳 / 手掌撫摸）
     if (pokeVisual) {
       const p = 1 - pokeVisual.timer / pokeVisual.maxTimer;
       const a = p < 0.65 ? 1 : Math.max(0, 1 - (p - 0.65) / 0.35);
