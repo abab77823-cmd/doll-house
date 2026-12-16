@@ -2,13 +2,17 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>互動寵物養成</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#241d18">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.json">
+<title>鹿角小屋</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body {
     width: 100%; height: 100%; overflow: hidden;
-    background: #1a1512; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #1a1512; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
     touch-action: none; user-select: none; -webkit-user-select: none;
   }
   #app {
@@ -19,57 +23,139 @@
 
   #hud-top {
     position: absolute; top: 0; left: 0; right: 0;
-    padding: max(10px, env(safe-area-inset-top)) 8px 8px;
-    display: flex; align-items: center; gap: 5px;
-    background: linear-gradient(180deg, rgba(20,15,12,0.72) 0%, rgba(20,15,12,0) 100%);
+    padding: max(12px, env(safe-area-inset-top)) 10px 10px;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
     z-index: 10; pointer-events: none;
   }
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px; width: min(68%, 256px);
+  }
   .stat-pill {
-    flex: 1; background: rgba(255, 250, 245, 0.88);
-    border-radius: 11px; padding: 4px 6px;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    background: rgba(255, 250, 244, 0.74);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.56);
+    border-radius: 14px; padding: 5px 8px 6px;
+    box-shadow: 0 3px 10px rgba(34, 22, 12, 0.14);
   }
-  .stat-label {
-    font-size: 10px; font-weight: 700; color: #5a4638;
-    display: flex; justify-content: space-between; margin-bottom: 2px;
+  .stat-row {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; font-weight: 800; color: #563f2e; margin-bottom: 3px;
   }
-  .stat-bar { width: 100%; height: 5px; background: #e2d5c8; border-radius: 99px; overflow: hidden; }
+  .stat-left { display: flex; align-items: center; gap: 4px; }
+  .stat-ico { width: 14px; height: 14px; flex-shrink: 0; }
+  .stat-val { font-variant-numeric: tabular-nums; font-size: 11px; color: #3d2c1e; }
+  .stat-bar { width: 100%; height: 4px; background: rgba(90, 70, 56, 0.16); border-radius: 99px; overflow: hidden; }
   .stat-fill { height: 100%; border-radius: 99px; transition: width 0.25s ease; }
-  .hud-btn {
-    pointer-events: auto; border: none; border-radius: 11px;
-    background: rgba(255, 250, 245, 0.9); color: #4a382c;
-    font-size: 11px; font-weight: 700; padding: 8px;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.25); cursor: pointer; white-space: nowrap;
+
+  .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: auto; }
+  .avatar-card {
+    position: relative; display: none; flex-direction: column; align-items: center; gap: 2px;
+    border: 1.5px solid rgba(255, 255, 255, 0.72); border-radius: 14px;
+    background: rgba(255, 248, 240, 0.82);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    padding: 5px 8px; color: #5a3e2b; font-size: 10px; font-weight: 800;
+    box-shadow: 0 4px 12px rgba(34, 22, 12, 0.18); cursor: pointer;
   }
-  .hud-btn:active { transform: scale(0.93); }
-  #btn-switch { display: none; background: #ffe0b2; }
+  .avatar-card:active { transform: scale(0.94); }
+  .avatar-badge {
+    position: absolute; top: -4px; right: -4px; width: 15px; height: 15px;
+    border-radius: 50%; background: #ef5350; color: #fff; font-size: 10px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.25);
+  }
+  .hud-mini-btn {
+    border: 1px solid rgba(255,255,255,0.6); border-radius: 12px;
+    background: rgba(255, 250, 244, 0.78);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    color: #4a3525; font-size: 13px; padding: 6px 9px;
+    box-shadow: 0 2px 8px rgba(34,22,12,0.16); cursor: pointer;
+  }
+  .hud-mini-btn:active { transform: scale(0.92); }
+
+  #btn-moment {
+    position: absolute; right: 12px; bottom: calc(92px + env(safe-area-inset-bottom));
+    width: 48px; height: 48px; border-radius: 50%; z-index: 11;
+    border: 1.5px solid rgba(255,255,255,0.75);
+    background: rgba(255, 251, 246, 0.88);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 4px 14px rgba(38, 24, 12, 0.24);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.25s;
+  }
+  #btn-moment:active { transform: scale(0.9); }
+  #btn-moment.ready {
+    box-shadow: 0 0 0 4px rgba(255, 180, 200, 0.55), 0 4px 16px rgba(236, 64, 122, 0.45);
+    animation: pulsePaw 1.6s ease-in-out infinite;
+  }
+  @keyframes pulsePaw { 0%,100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+
+  #btn-rinse {
+    display: none; position: absolute; bottom: calc(96px + env(safe-area-inset-bottom));
+    left: 50%; transform: translateX(-50%); z-index: 12;
+    border: 1.5px solid rgba(255,255,255,0.6); border-radius: 99px;
+    background: linear-gradient(180deg, #4fc3f7 0%, #0288d1 100%);
+    color: #fff; font-size: 14px; font-weight: 800; padding: 10px 24px;
+    box-shadow: 0 6px 18px rgba(2, 136, 209, 0.42); cursor: pointer;
+  }
+  #btn-rinse:active { transform: translateX(-50%) scale(0.94); }
 
   #hud-bottom {
     position: absolute; bottom: 0; left: 0; right: 0;
-    padding: 8px 8px max(12px, env(safe-area-inset-bottom));
-    display: flex; gap: 5px; justify-content: space-between;
-    background: linear-gradient(0deg, rgba(20,15,12,0.78) 0%, rgba(20,15,12,0) 100%);
+    padding: 8px 10px max(12px, env(safe-area-inset-bottom));
+    display: flex; gap: 7px; justify-content: space-between;
+    background: linear-gradient(0deg, rgba(28,18,12,0.52) 0%, rgba(28,18,12,0) 100%);
     z-index: 10;
   }
   .act-btn {
-    flex: 1; border: none; border-radius: 14px;
-    background: rgba(255, 252, 247, 0.92); color: #4a3525;
-    padding: 8px 2px; font-size: 11px; font-weight: 700;
-    display: flex; flex-direction: column; align-items: center; gap: 2px;
-    box-shadow: 0 3px 8px rgba(0,0,0,0.25); cursor: pointer;
-    transition: transform 0.1s, background 0.15s;
+    position: relative; flex: 1; border: 1.5px solid rgba(255, 255, 255, 0.72);
+    border-radius: 18px; background: rgba(255, 251, 245, 0.92);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    color: #5a4230; padding: 9px 2px 7px; font-size: 11px; font-weight: 800;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    box-shadow: 0 4px 12px rgba(28, 16, 8, 0.22); cursor: pointer;
+    transition: transform 0.1s, background 0.18s;
   }
-  .act-btn span.ico { font-size: 17px; line-height: 1.1; }
+  .act-btn svg { width: 24px; height: 24px; }
   .act-btn:active { transform: scale(0.93); }
-  .act-btn.active { background: #ff9e44; color: #fff; }
-
-  #btn-rinse {
-    display: none; position: absolute; bottom: 78px; left: 50%; transform: translateX(-50%);
-    z-index: 12; border: none; border-radius: 99px;
-    background: #29b6f6; color: #fff; font-size: 14px; font-weight: 800;
-    padding: 10px 24px; box-shadow: 0 4px 14px rgba(41,182,246,0.5); cursor: pointer;
+  .act-btn.active {
+    background: linear-gradient(180deg, #f5d89e 0%, #e4b464 100%);
+    color: #4a2f14; border-color: #fff6e0;
   }
-  #btn-rinse:active { transform: translateX(-50%) scale(0.94); }
+  .alert-dot {
+    display: none; position: absolute; top: -4px; right: -3px;
+    width: 17px; height: 17px; border-radius: 50%;
+    background: #ef5350; color: #fff; font-size: 10px; font-weight: 900;
+    align-items: center; justify-content: center;
+    border: 1.5px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.24);
+  }
+  .alert-dot.show { display: flex; }
+
+  #moment-overlay {
+    position: absolute; inset: 0; z-index: 25;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle, rgba(255,244,230,0.16) 0%, rgba(24,16,10,0.86) 100%);
+    opacity: 0; pointer-events: none; transition: opacity 0.28s ease;
+  }
+  #moment-overlay.active { opacity: 1; pointer-events: auto; }
+  #moment-video {
+    width: 100%; height: 100%; object-fit: cover;
+    transform: scale(1.06); transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #moment-overlay.active #moment-video { transform: scale(1); }
+  #moment-caption {
+    position: absolute; bottom: max(28px, env(safe-area-inset-bottom));
+    left: 50%; transform: translateX(-50%);
+    padding: 7px 16px; border-radius: 99px;
+    background: rgba(34, 22, 14, 0.62); backdrop-filter: blur(8px);
+    color: #fff7ee; font-size: 12px; font-weight: 700; white-space: nowrap;
+  }
+  #btn-skip-moment {
+    position: absolute; top: max(16px, env(safe-area-inset-top)); right: 14px;
+    border: 1px solid rgba(255,255,255,0.45); border-radius: 99px;
+    background: rgba(30, 20, 14, 0.55); color: #fff; font-size: 12px; font-weight: 700;
+    padding: 6px 13px; cursor: pointer;
+  }
 
   #loading-screen {
     position: absolute; inset: 0; z-index: 30;
@@ -80,14 +166,13 @@
   #loading-screen.hidden { display: none; }
   .spinner {
     width: 36px; height: 36px; border: 3px solid rgba(255, 207, 150, 0.25);
-    border-top-color: #ff9e44; border-radius: 50%;
-    animation: spin 0.8s linear infinite;
+    border-top-color: #f0b45a; border-radius: 50%; animation: spin 0.8s linear infinite;
   }
   @keyframes spin { to { transform: rotate(360deg); } }
   #loading-text { font-size: 13px; color: #e0d2c3; font-weight: 600; line-height: 1.6; max-width: 320px; word-break: break-all; }
   #btn-retry {
     display: none; padding: 10px 22px; border: none; border-radius: 12px;
-    background: #ff9e44; color: #241509; font-size: 14px; font-weight: 800; cursor: pointer;
+    background: #f0b45a; color: #241509; font-size: 14px; font-weight: 800; cursor: pointer;
   }
 </style>
 </head>
@@ -96,90 +181,170 @@
   <canvas id="game"></canvas>
 
   <div id="hud-top">
-    <div class="stat-pill">
-      <div class="stat-label"><span>飽食</span><span id="val-hunger">80</span></div>
-      <div class="stat-bar"><div id="bar-hunger" class="stat-fill" style="width:80%;background:#ff9800;"></div></div>
+    <div class="stats-grid">
+      <div class="stat-pill">
+        <div class="stat-row">
+          <span class="stat-left"><svg class="stat-ico" viewBox="0 0 24 24" fill="#ef7d7a"><path d="M12 21s-7.5-4.7-9.6-9.1C.8 8.3 2.8 4.5 6.7 4.5c2.2 0 3.9 1.2 5.3 2.9 1.4-1.7 3.1-2.9 5.3-2.9 3.9 0 5.9 3.8 4.3 7.4C19.5 16.3 12 21 12 21z"/></svg>飽食</span>
+          <span id="val-hunger" class="stat-val">80</span>
+        </div>
+        <div class="stat-bar"><div id="bar-hunger" class="stat-fill" style="width:80%;background:#8bc34a;"></div></div>
+      </div>
+      <div class="stat-pill">
+        <div class="stat-row">
+          <span class="stat-left"><svg class="stat-ico" viewBox="0 0 24 24" fill="#42a5f5"><path d="M12 2.5C12 2.5 5 10.3 5 15a7 7 0 0 0 14 0c0-4.7-7-12.5-7-12.5z"/></svg>水分</span>
+          <span id="val-thirst" class="stat-val">80</span>
+        </div>
+        <div class="stat-bar"><div id="bar-thirst" class="stat-fill" style="width:80%;background:#42a5f5;"></div></div>
+      </div>
+      <div class="stat-pill">
+        <div class="stat-row">
+          <span class="stat-left"><svg class="stat-ico" viewBox="0 0 24 24" fill="#f6b93b"><circle cx="12" cy="12" r="9.5"/><circle cx="9" cy="10" r="1.2" fill="#5a3e1b"/><circle cx="15" cy="10" r="1.2" fill="#5a3e1b"/><path d="M8.5 14.2c1 1.6 6 1.6 7 0" stroke="#5a3e1b" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>清潔</span>
+          <span id="val-clean" class="stat-val">85</span>
+        </div>
+        <div class="stat-bar"><div id="bar-clean" class="stat-fill" style="width:85%;background:#f6b93b;"></div></div>
+      </div>
+      <div class="stat-pill">
+        <div class="stat-row">
+          <span class="stat-left"><svg class="stat-ico" viewBox="0 0 24 24" fill="#66bb6a"><path d="M13 2 4.5 13.5h6L9.5 22 19.5 10.5h-6L13 2z"/></svg>心情</span>
+          <span id="val-mood" class="stat-val">90</span>
+        </div>
+        <div class="stat-bar"><div id="bar-mood" class="stat-fill" style="width:90%;background:#66bb6a;"></div></div>
+      </div>
     </div>
-    <div class="stat-pill">
-      <div class="stat-label"><span>水分</span><span id="val-thirst">80</span></div>
-      <div class="stat-bar"><div id="bar-thirst" class="stat-fill" style="width:80%;background:#29b6f6;"></div></div>
+
+    <div class="hud-right">
+      <button id="btn-switch" class="avatar-card" type="button">
+        <span class="avatar-badge">!</span>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="#9c6b43"><circle cx="12" cy="13" r="6.5"/><circle cx="7" cy="8" r="2.6"/><circle cx="17" cy="8" r="2.6"/><circle cx="12" cy="13.8" r="1.8" fill="#e53935"/></svg>
+        <span>換角</span>
+      </button>
+      <button id="btn-mute" class="hud-mini-btn" type="button" aria-label="音效開關">🔊</button>
     </div>
-    <div class="stat-pill">
-      <div class="stat-label"><span>清潔</span><span id="val-clean">85</span></div>
-      <div class="stat-bar"><div id="bar-clean" class="stat-fill" style="width:85%;background:#66bb6a;"></div></div>
-    </div>
-    <div class="stat-pill">
-      <div class="stat-label"><span>心情</span><span id="val-mood">90</span></div>
-      <div class="stat-bar"><div id="bar-mood" class="stat-fill" style="width:90%;background:#ec407a;"></div></div>
-    </div>
-    <button id="btn-switch" class="hud-btn" type="button">🔄 換角</button>
-    <button id="btn-mute" class="hud-btn" type="button" aria-label="音效開關">🔊</button>
   </div>
+
+  <button id="btn-moment" type="button" aria-label="互動特寫">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="#8b6246">
+      <circle cx="7" cy="9.5" r="2.2"/><circle cx="10.5" cy="6.5" r="2.2"/><circle cx="14.5" cy="6.8" r="2.2"/><circle cx="17.5" cy="10" r="2"/>
+      <path d="M12 11.2c-3.1 0-5.4 2.4-5.4 4.8 0 1.8 1.4 3 3.3 3 1.1 0 1.6-.4 2.1-.4s1 .4 2.1.4c1.9 0 3.3-1.2 3.3-3 0-2.4-2.3-4.8-5.4-4.8z"/>
+    </svg>
+  </button>
 
   <button id="btn-rinse" type="button">🚿 沖水洗淨</button>
 
   <div id="hud-bottom">
-    <button class="act-btn" id="btn-feed" type="button"><span class="ico">🍖</span><span>餵飯</span></button>
-    <button class="act-btn" id="btn-water" type="button"><span class="ico">💧</span><span>喝水</span></button>
-    <button class="act-btn" id="btn-bath" type="button"><span class="ico">🧼</span><span>洗澡</span></button>
-    <button class="act-btn" id="btn-toy" type="button"><span class="ico">🪶</span><span>逗牠玩</span></button>
-    <button class="act-btn" id="btn-roam" type="button"><span class="ico">🐾</span><span>漫步</span></button>
+    <button class="act-btn" id="btn-feed" type="button">
+      <span class="alert-dot" id="dot-hunger">!</span>
+      <svg viewBox="0 0 24 24" fill="#8c6239"><path d="M7 3v7a2.5 2.5 0 0 0 2 2.45V21h2v-8.55A2.5 2.5 0 0 0 13 10V3h-1.6v5.5h-1V3H8.6v5.5h-1V3H7zm9.5 0c-1.8 0-3 1.9-3 4.5 0 1.9.8 3.5 2 4.1V21h2v-9.4c1.2-.6 2-2.2 2-4.1 0-2.6-1.2-4.5-3-4.5z"/></svg>
+      <span>餵飯</span>
+    </button>
+    <button class="act-btn" id="btn-water" type="button">
+      <span class="alert-dot" id="dot-thirst">!</span>
+      <svg viewBox="0 0 24 24" fill="#38a6e8"><path d="M12 2.8S5.5 10.2 5.5 14.8a6.5 6.5 0 0 0 13 0C18.5 10.2 12 2.8 12 2.8zm-2.4 13.6a2.8 2.8 0 0 1-1.3-2.6c0-.5.7-.6.9-.1.3.9.9 1.5 1.6 1.8.5.2.3 1-.2 1-.4 0-.7 0-1-.1z"/></svg>
+      <span>喝水</span>
+    </button>
+    <button class="act-btn" id="btn-bath" type="button">
+      <span class="alert-dot" id="dot-clean">!</span>
+      <svg viewBox="0 0 24 24" fill="#8c6239"><path d="M7 7a2 2 0 1 1 3.7-1H11v1h1.5V6a3.5 3.5 0 0 0-7 0v6H3.5v2h1a4.5 4.5 0 0 0 2.7 3.9L6.5 20h2l.6-1.5h5.8l.6 1.5h2l-.7-2.1a4.5 4.5 0 0 0 2.7-3.9h1v-2H7V7zm9.5 1.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm-3.5-2a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg>
+      <span>洗澡</span>
+    </button>
+    <button class="act-btn" id="btn-toy" type="button">
+      <svg viewBox="0 0 24 24" fill="#8c6239"><path d="M19.5 4.5c-1.8-1-4.3-.4-6.4 1.3l-1.4 1.2C9.1 9.2 6.8 12 5 15.8l-1.5 3.3 1.7.8 1.5-3.2c1.4-2.8 3.2-5 5.2-6.8.9 1.3 2.5 2.1 4.1 1.8 2-.4 3.5-2.2 3.8-4.2.2-1.2-.1-2.4-.3-3z"/></svg>
+      <span>逗牠玩</span>
+    </button>
+    <button class="act-btn" id="btn-roam" type="button">
+      <svg viewBox="0 0 24 24" fill="#8c6239"><circle cx="7" cy="9.5" r="2.1"/><circle cx="10.5" cy="6.6" r="2.1"/><circle cx="14.5" cy="6.8" r="2.1"/><circle cx="17.5" cy="10" r="1.9"/><path d="M12 11.4c-3 0-5.2 2.3-5.2 4.6 0 1.8 1.3 3 3.2 3 1.1 0 1.5-.4 2-.4s.9.4 2 .4c1.9 0 3.2-1.2 3.2-3 0-2.3-2.2-4.6-5.2-4.6z"/></svg>
+      <span>漫步</span>
+    </button>
+  </div>
+
+  <div id="moment-overlay">
+    <video id="moment-video" playsinline preload="none"></video>
+    <div id="moment-caption">✨ 特別時刻</div>
+    <button id="btn-skip-moment" type="button">跳過 ✕</button>
   </div>
 
   <div id="loading-screen">
     <div class="spinner" id="loading-spinner"></div>
-    <div id="loading-text">正在載入客廳與角色圖檔 (0/2)...</div>
+    <div id="loading-text">正在開啟鹿角小屋 (0/2)...</div>
     <button id="btn-retry" type="button" onclick="location.reload()">重新載入</button>
   </div>
 </div>
 
 <script>
 (() => {
-  /* ---------------- 集中配置表 ---------------- */
+  /* ---------------- 集中配置表 (v2.0.0) ---------------- */
   const CONFIG = {
-    SAVE_KEY: 'doll_house_pet_v1',
+    VERSION: '2.0.0',
+    SAVE_KEY: 'antler_house_pet_v2',
+    LEGACY_KEY: 'doll_house_pet_v1',
     TOLERANCE: 22,
     MAX_EFFECTS: 120,
+    MOMENT_COOLDOWN_MS: 90000,
     BG_CANDIDATES: ['./1797163576685.png', './bg.webp', './bg.png', './bg.jpg'],
-    PRIMARY_PETS: ['./1797164321685.png', './cat_sheet.webp', './cat_sheet.png', './dog_sheet.webp', './dog_sheet.png'],
-    EXTRA_PET_BASES: ['dog_sheet', 'cat_sheet'],
+    PRIMARY_PETS: ['./dog_sheet.webp', './dog_sheet.png', './1797164321685.png', './cat_sheet.webp', './cat_sheet.png'],
+    EXTRA_PET_GROUPS: [
+      ['./cat_sheet.webp', './cat_sheet.png', './1797164321685.png'],
+      ['./dog_sheet.webp', './dog_sheet.png']
+    ],
     PROPS: [
       { key: 'poke',     base: 'hand_poke',       cols: 1, rows: 1, maxSide: 512 },
       { key: 'pet',      base: 'hand_pet',        cols: 1, rows: 1, maxSide: 512 },
       { key: 'shower',   base: 'hand_shower',     cols: 1, rows: 1, maxSide: 640 },
       { key: 'beefBowl', base: 'beef_bowl_sheet', cols: 5, rows: 1, maxSide: 1280 },
       { key: 'fountain', base: 'water_fountain',  cols: 1, rows: 1, maxSide: 640 }
-    ]
+    ],
+    AUDIO_FILES: {
+      bgm: './audio/bgm.mp3',
+      bark: './audio/bark.mp3',
+      eat: './audio/eat.mp3',
+      splash: './audio/splash.mp3'
+    },
+    MOMENTS: {
+      happy_laugh: { src: './moments/happy_laugh.mp4', label: '✨ 特別時刻：開心大笑' },
+      full_belly:  { src: './moments/full_belly.mp4',  label: '✨ 特別時刻：吃飽好滿足' }
+    }
   };
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+  if (navigator.storage && navigator.storage.persist) {
+    navigator.storage.persist().catch(() => {});
+  }
 
   const appEl = document.getElementById('app');
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
   let W = 0, H = 0, DPR = Math.min(window.devicePixelRatio || 1, 2);
 
-  /* ---------------- 離屏快取（背景與立體愛心圖章） ---------------- */
+  /* ---------------- 離屏快取（背景與粉紅光暈愛心圖章） ---------------- */
   let bgImg = null, bgCache = null, cachedBgW = 0, cachedBgH = 0, resizeTimer = null;
 
   const heartStamp = (() => {
     const c = document.createElement('canvas');
-    c.width = c.height = 48;
+    c.width = c.height = 72;
     const g = c.getContext('2d');
-    g.translate(24, 26);
+    g.translate(36, 38);
+    const halo = g.createRadialGradient(0, -4, 4, 0, -4, 32);
+    halo.addColorStop(0, 'rgba(255, 168, 198, 0.55)');
+    halo.addColorStop(1, 'rgba(255, 168, 198, 0)');
+    g.fillStyle = halo;
+    g.beginPath(); g.arc(0, -4, 32, 0, Math.PI * 2); g.fill();
+
     g.beginPath();
-    g.moveTo(0, 14);
-    g.bezierCurveTo(-22, -2, -20, -18, -8, -18);
-    g.bezierCurveTo(-2, -18, 0, -12, 0, -10);
-    g.bezierCurveTo(0, -12, 2, -18, 8, -18);
-    g.bezierCurveTo(20, -18, 22, -2, 0, 14);
-    const grad = g.createLinearGradient(0, -18, 0, 14);
-    grad.addColorStop(0, '#ff7597');
-    grad.addColorStop(1, '#e53935');
-    g.fillStyle = grad;
-    g.fill();
-    g.fillStyle = 'rgba(255,255,255,0.65)';
-    g.beginPath();
-    g.ellipse(-8, -11, 3.5, 2, -0.5, 0, Math.PI * 2);
-    g.fill();
+    g.moveTo(0, 15);
+    g.bezierCurveTo(-23, -2, -21, -19, -8.5, -19);
+    g.bezierCurveTo(-2, -19, 0, -12, 0, -10);
+    g.bezierCurveTo(0, -12, 2, -19, 8.5, -19);
+    g.bezierCurveTo(21, -19, 23, -2, 0, 15);
+    const grad = g.createLinearGradient(0, -19, 0, 15);
+    grad.addColorStop(0, 'rgba(255, 188, 210, 0.96)');
+    grad.addColorStop(1, 'rgba(244, 114, 154, 0.92)');
+    g.fillStyle = grad; g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.72)';
+    g.beginPath(); g.ellipse(-8.5, -11.5, 4.2, 2.3, -0.5, 0, Math.PI * 2); g.fill();
     return c;
   })();
 
@@ -207,9 +372,34 @@
   window.addEventListener('resize', () => applyViewportSize(false));
   applyViewportSize(true);
 
-  /* ---------------- 參數化 Web Audio API 音效合成器 ---------------- */
+  /* ---------------- 體感震動＋實錄 MP3 優先／Web Audio 降級引擎 ---------------- */
   let audioCtx = null, splashNoiseBuffer = null, isMuted = false;
-  let lastPurrTime = 0, lastSplashTime = 0;
+  let lastPurrTime = 0, lastSplashTime = 0, lastVibeTime = 0;
+  const realAudio = { bgm: null, bark: null, eat: null, splash: null };
+  let bgmStarted = false;
+
+  function vibrate(pattern) {
+    if (isMuted || !navigator.vibrate) return;
+    const now = performance.now();
+    if (now - lastVibeTime < 45) return;
+    lastVibeTime = now;
+    try { navigator.vibrate(pattern); } catch (e) {}
+  }
+
+  async function probeOptionalAudio() {
+    for (const [key, url] of Object.entries(CONFIG.AUDIO_FILES)) {
+      try {
+        const res = await fetch(url, { method: 'HEAD' });
+        if (res.ok) {
+          const el = new Audio(url);
+          el.preload = 'auto';
+          if (key === 'bgm') { el.loop = true; el.volume = 0.25; }
+          else el.volume = 0.65;
+          realAudio[key] = el;
+        }
+      } catch (e) {}
+    }
+  }
 
   function unlockAudio() {
     if (!audioCtx) {
@@ -223,16 +413,29 @@
       }
     }
     if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    if (realAudio.bgm && !bgmStarted && !isMuted) {
+      bgmStarted = true;
+      realAudio.bgm.play().catch(() => { bgmStarted = false; });
+    }
+  }
+
+  function playRealSfx(key) {
+    const base = realAudio[key];
+    if (!base || isMuted) return false;
+    try {
+      const s = base.cloneNode();
+      s.volume = base.volume;
+      s.play().catch(() => {});
+      return true;
+    } catch (e) { return false; }
   }
 
   function playTone({ type = 'sine', f0, f1, f2, tMid, dur, peak = 0.1, attack = 0.01 }) {
     if (isMuted) return;
     unlockAudio(); if (!audioCtx) return;
     const t = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(f0, t);
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = type; osc.frequency.setValueAtTime(f0, t);
     if (f2 !== undefined && tMid) {
       osc.frequency.exponentialRampToValueAtTime(f1, t + tMid);
       osc.frequency.exponentialRampToValueAtTime(f2, t + dur);
@@ -246,14 +449,17 @@
     osc.start(t); osc.stop(t + dur + 0.01);
   }
 
-  const playPop  = () => playTone({ f0: 420, f1: 680, dur: 0.07, peak: 0.08 });
-  const playMeow = () => playTone({ type: 'triangle', f0: 520, f1: 780, f2: 410, tMid: 0.12, dur: 0.35, peak: 0.18, attack: 0.05 });
-  const playEat  = (isWater) => playTone({
-    type: isWater ? 'sine' : 'square',
-    f0: isWater ? 340 : 190,
-    f1: isWater ? 620 : 110,
-    dur: 0.12, peak: 0.1
-  });
+  const playPop = () => playTone({ f0: 420, f1: 680, dur: 0.07, peak: 0.08 });
+  const playMeow = () => {
+    if (!playRealSfx('bark')) {
+      playTone({ type: 'triangle', f0: 520, f1: 780, f2: 410, tMid: 0.12, dur: 0.35, peak: 0.18, attack: 0.05 });
+    }
+  };
+  const playEat = (isWater) => {
+    if (isWater || !playRealSfx('eat')) {
+      playTone({ type: isWater ? 'sine' : 'square', f0: isWater ? 340 : 190, f1: isWater ? 620 : 110, dur: 0.12, peak: 0.1 });
+    }
+  };
 
   function playPurr() {
     if (isMuted) return;
@@ -261,6 +467,7 @@
     const t = audioCtx.currentTime;
     if (t - lastPurrTime < 0.28) return;
     lastPurrTime = t;
+    vibrate(10);
     const osc = audioCtx.createOscillator(), filter = audioCtx.createBiquadFilter();
     const lfo = audioCtx.createOscillator(), lfoGain = audioCtx.createGain(), gain = audioCtx.createGain();
     osc.type = 'sawtooth'; osc.frequency.setValueAtTime(54, t);
@@ -278,6 +485,7 @@
     const t = audioCtx.currentTime;
     if (t - lastSplashTime < 0.35) return;
     lastSplashTime = t;
+    if (playRealSfx('splash')) return;
     const src = audioCtx.createBufferSource(), filter = audioCtx.createBiquadFilter(), gain = audioCtx.createGain();
     filter.type = 'bandpass'; filter.frequency.setValueAtTime(920, t);
     gain.gain.setValueAtTime(volume, t);
@@ -285,7 +493,7 @@
     src.start(t);
   }
 
-  /* ---------------- 精準網格裁切與統一 BFS 去背 ---------------- */
+  /* ---------------- 精準網格裁切與自適應去背引擎 ---------------- */
   const allSheets = [], framesCache = new Map();
   let sheetIdx = 0, spriteFrames = [];
   const propAssets = { poke: null, pet: null, shower: null, beefBowl: null, fountain: null };
@@ -308,7 +516,6 @@
     const rawW = img.naturalWidth || img.width, rawH = img.naturalHeight || img.height;
     const scale = Math.max(rawW, rawH) > maxSide ? (maxSide / Math.max(rawW, rawH)) : 1;
     const sw = Math.round(rawW * scale), sh = Math.round(rawH * scale);
-
     const base = document.createElement('canvas');
     base.width = sw; base.height = sh;
     base.getContext('2d').drawImage(img, 0, 0, sw, sh);
@@ -319,7 +526,6 @@
         const x0 = Math.round((col * sw) / cols), x1 = Math.round(((col + 1) * sw) / cols);
         const y0 = Math.round((row * sh) / rows), y1 = Math.round(((row + 1) * sh) / rows);
         const cw = x1 - x0, ch = y1 - y0;
-
         const off = document.createElement('canvas');
         off.width = cw; off.height = ch;
         const octx = off.getContext('2d');
@@ -327,7 +533,6 @@
 
         const imgData = octx.getImageData(0, 0, cw, ch);
         const d = imgData.data;
-
         let alphaCnt = 0;
         for (let i = 3; i < d.length; i += 16) if (d[i] < 240) alphaCnt++;
         const hasAlpha = alphaCnt > (d.length / 16) * 0.12;
@@ -337,28 +542,20 @@
           if (bgCol) {
             const [bgR, bgG, bgB] = bgCol;
             const maxDist = tol * 1.732;
-            const visited = new Uint8Array(cw * ch);
-            const checked = new Uint8Array(cw * ch);
-            const queue = new Int32Array(cw * ch);
-
+            const visited = new Uint8Array(cw * ch), checked = new Uint8Array(cw * ch), queue = new Int32Array(cw * ch);
             const isBg = (i, limSq) => {
               const dr = bgR - d[i], dg = bgG - d[i + 1], db = bgB - d[i + 2];
               return (dr * dr + dg * dg + db * db) <= limSq;
             };
-
             const floodFill = (seeds, distLim, markArr) => {
               const limSq = distLim * distLim;
               let head = 0, tail = 0;
               for (let s = 0; s < seeds.length; s++) {
                 const p = seeds[s];
-                if (!visited[p] && !markArr[p] && isBg(p * 4, limSq)) {
-                  markArr[p] = 1;
-                  queue[tail++] = p;
-                }
+                if (!visited[p] && !markArr[p] && isBg(p * 4, limSq)) { markArr[p] = 1; queue[tail++] = p; }
               }
               while (head < tail) {
-                const p = queue[head++];
-                const x = p % cw, y = (p / cw) | 0;
+                const p = queue[head++], x = p % cw, y = (p / cw) | 0;
                 if (x + 1 < cw) { const np = p + 1; if (!visited[np] && !markArr[np] && isBg(np * 4, limSq)) { markArr[np] = 1; queue[tail++] = np; } }
                 if (x - 1 >= 0) { const np = p - 1; if (!visited[np] && !markArr[np] && isBg(np * 4, limSq)) { markArr[np] = 1; queue[tail++] = np; } }
                 if (y + 1 < ch) { const np = p + cw; if (!visited[np] && !markArr[np] && isBg(np * 4, limSq)) { markArr[np] = 1; queue[tail++] = np; } }
@@ -413,7 +610,6 @@
           }
         }
         if (maxX <= minX || maxY <= minY) { minX = 0; minY = 0; maxX = cw; maxY = ch; }
-
         frames.push({
           canvas: off,
           bbox: { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY, anchorX: (minX + maxX) / 2, anchorY: maxY }
@@ -430,32 +626,115 @@
     return frames;
   }
 
-  /* ---------------- 狀態持久化與視窗切換保護 ---------------- */
+  /* ---------------- 狀態持久化、舊存檔遷移與 P1 行為事件總線 ---------------- */
   const stats = { hunger: 80, thirst: 80, clean: 85, mood: 90 };
+  const progress = { petStreaks: 0, feedCount: 0, bathCount: 0, affection: 0, lastMomentTs: 0 };
+  const availableMoments = new Set();
+  let momentActive = false, pendingMomentId = null;
 
   function loadStats() {
     try {
-      const saved = JSON.parse(localStorage.getItem(CONFIG.SAVE_KEY));
-      if (!saved) return;
+      const raw = localStorage.getItem(CONFIG.SAVE_KEY) || localStorage.getItem(CONFIG.LEGACY_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
       const decay = Math.min(55, Math.max(0, (Date.now() - (saved.ts || Date.now())) / 1000) * 0.008);
       stats.hunger = Math.max(15, Math.min(100, (saved.hunger ?? 80) - decay));
       stats.thirst = Math.max(15, Math.min(100, (saved.thirst ?? 80) - decay * 1.2));
       stats.clean  = Math.max(20, Math.min(100, (saved.clean  ?? 85) - decay * 0.75));
       stats.mood   = Math.max(25, Math.min(100, (saved.mood   ?? 90) - decay * 0.65));
+      if (saved.progress) Object.assign(progress, saved.progress);
     } catch (e) {}
   }
 
   function saveStats() {
     try {
-      localStorage.setItem(CONFIG.SAVE_KEY, JSON.stringify({ ...stats, ts: Date.now() }));
+      localStorage.setItem(CONFIG.SAVE_KEY, JSON.stringify({ ...stats, progress, ts: Date.now() }));
     } catch (e) {}
   }
   loadStats();
 
+  async function probeOptionalMoments() {
+    for (const [id, info] of Object.entries(CONFIG.MOMENTS)) {
+      try {
+        const res = await fetch(info.src, { method: 'HEAD' });
+        if (res.ok) availableMoments.add(id);
+      } catch (e) {}
+    }
+  }
+
+  /* ---------------- P2 Layer 2 特寫演出層 ---------------- */
+  const momentOverlay = document.getElementById('moment-overlay');
+  const momentVideo = document.getElementById('moment-video');
+  const momentCaption = document.getElementById('moment-caption');
+  const btnMoment = document.getElementById('btn-moment');
+
+  function closeMoment() {
+    if (!momentActive) return;
+    momentActive = false;
+    momentOverlay.classList.remove('active');
+    momentVideo.pause();
+    momentVideo.removeAttribute('src');
+    momentVideo.load();
+    if (realAudio.bgm && !isMuted) realAudio.bgm.volume = 0.25;
+    lastT = performance.now();
+  }
+
+  momentVideo.addEventListener('ended', closeMoment);
+  momentVideo.addEventListener('error', closeMoment);
+  document.getElementById('btn-skip-moment').addEventListener('click', closeMoment);
+
+  function triggerMoment(id, force = false) {
+    const info = CONFIG.MOMENTS[id];
+    if (!info || momentActive) return;
+    const now = Date.now();
+    if (!force && now - progress.lastMomentTs < CONFIG.MOMENT_COOLDOWN_MS) return;
+
+    progress.lastMomentTs = now;
+    pendingMomentId = null;
+    btnMoment.classList.remove('ready');
+    vibrate([15, 40, 25]);
+    saveStats();
+
+    if (availableMoments.has(id)) {
+      momentActive = true;
+      momentCaption.textContent = info.label;
+      if (realAudio.bgm) realAudio.bgm.volume = 0.06;
+      momentVideo.muted = isMuted;
+      momentVideo.src = info.src;
+      momentOverlay.classList.add('active');
+      momentVideo.play().catch(() => closeMoment());
+    } else {
+      setState('purr', 1.6);
+      triggerJump(-320);
+      playMeow();
+      const cx = pet.x * W, cy = pet.y * H - 45;
+      for (let i = 0; i < 6; i++) spawnHeart(cx + (Math.random() - 0.5) * 70, cy - Math.random() * 40);
+    }
+  }
+
+  function recordBehavior(type) {
+    if (type === 'pet') {
+      progress.petStreaks++; progress.affection++;
+      if (progress.petStreaks % 5 === 0) {
+        if (Date.now() - progress.lastMomentTs >= CONFIG.MOMENT_COOLDOWN_MS) triggerMoment('happy_laugh');
+        else { pendingMomentId = 'happy_laugh'; btnMoment.classList.add('ready'); }
+      }
+    } else if (type === 'feed') {
+      progress.feedCount++; progress.affection += 2;
+      if (progress.feedCount % 2 === 0) {
+        if (Date.now() - progress.lastMomentTs >= CONFIG.MOMENT_COOLDOWN_MS) triggerMoment('full_belly');
+        else { pendingMomentId = 'full_belly'; btnMoment.classList.add('ready'); }
+      }
+    } else if (type === 'bath') {
+      progress.bathCount++; progress.affection += 2;
+    }
+    saveStats();
+  }
+
   let lastT = performance.now();
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) saveStats();
-    else lastT = performance.now();
+    if (document.hidden) { saveStats(); if (realAudio.bgm) realAudio.bgm.pause(); }
+    else { lastT = performance.now(); if (realAudio.bgm && bgmStarted && !isMuted) realAudio.bgm.play().catch(() => {}); }
   });
 
   /* ---------------- 角色狀態、統一特效池與互動邏輯 ---------------- */
@@ -469,9 +748,7 @@
 
   let mode = 'normal', bowl = null;
   const wand = { active: false, x: 0.5, y: 0.45 };
-  const bubbles = [];
-  const effects = [];
-
+  const bubbles = [], effects = [];
   let pokeVisual = null;
   const petVisual = { active: false, x: 0, y: 0, tilt: 0, phase: 0, alpha: 0 };
   const rinseState = { active: false, x: 0.5, y: 0.65, timer: 0, minDuration: 1.35, maxDuration: 3.4, manualAim: false };
@@ -486,7 +763,7 @@
   }
 
   function spawnHeart(px, py) {
-    pushEffect({ kind: 'heart', x: px + (Math.random() - 0.5) * 36, y: py - 24, vy: -52 - Math.random() * 28, life: 1.05, maxLife: 1.05, size: 15 + Math.random() * 7 });
+    pushEffect({ kind: 'heart', x: px + (Math.random() - 0.5) * 42, y: py - 24, vy: -48 - Math.random() * 28, life: 1.15, maxLife: 1.15, size: 17 + Math.random() * 9 });
   }
 
   function spawnBubble(px, py) {
@@ -540,7 +817,6 @@
     return { f, depth, ratio, drawW: f.bbox.w * ratio, drawH: f.bbox.h * ratio };
   }
 
-  // 依據角色實際寬度計算停靠座標，讓鼻尖剛好貼齊碗緣內側而不遮擋食物/水盆
   function dockPetToBowl() {
     if (!bowl) return;
     const dockY = 0.76;
@@ -551,13 +827,9 @@
 
     pet.ty = dockY;
     if (bowl.type === 'food') {
-      bowl.x = 0.20;
-      bowl.y = 0.83;
-      pet.tx = Math.min(0.75, bowl.x + gap);
+      bowl.x = 0.20; bowl.y = 0.83; pet.tx = Math.min(0.75, bowl.x + gap);
     } else {
-      bowl.x = 0.80;
-      bowl.y = 0.83;
-      pet.tx = Math.max(0.25, bowl.x - gap);
+      bowl.x = 0.80; bowl.y = 0.83; pet.tx = Math.max(0.25, bowl.x - gap);
     }
   }
 
@@ -579,7 +851,7 @@
     setMode('normal');
     playMeow();
     spawnHeart(pet.x * W, pet.y * H - 55);
-    saveStats();
+    recordBehavior('bath');
 
     const cx = pet.x * W, cy = pet.y * H - 45;
     for (let i = 0; i < 12; i++) {
@@ -589,15 +861,15 @@
   }
 
   /* ---------------- 單指觸控與 HUD 事件委派 ---------------- */
-  let activePointerId = null, downX = 0, downY = 0, movedDist = 0, hitPetOnDown = false;
+  let activePointerId = null, downX = 0, downY = 0, movedDist = 0, hitPetOnDown = false, didPetGesture = false;
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (activePointerId !== null) return;
+    if (momentActive || activePointerId !== null) return;
     activePointerId = e.pointerId;
     unlockAudio();
     const rect = canvas.getBoundingClientRect();
     const px = e.clientX - rect.left, py = e.clientY - rect.top;
-    downX = px; downY = py; movedDist = 0;
+    downX = px; downY = py; movedDist = 0; didPetGesture = false;
     hitPetOnDown = isPointOnPet(px, py);
 
     if (rinseState.active) { rinseState.manualAim = true; rinseState.x = px / W; rinseState.y = py / H; return; }
@@ -624,6 +896,7 @@
       spawnBubble(px, py); setState('purr', 0.45); playPurr(); return;
     }
     if (isPointOnPet(px, py) && movedDist > 12 && stepDist > 1.5) {
+      didPetGesture = true;
       setState('purr', 0.45); playPurr();
       petVisual.active = true; petVisual.x = px; petVisual.y = py; petVisual.alpha = 1;
       petVisual.tilt += (Math.max(-0.18, Math.min(0.18, dx * 0.025)) - petVisual.tilt) * 0.35;
@@ -652,7 +925,7 @@
     }
     if (movedDist < 14) {
       if (hitPetOnDown) {
-        setState('surprised', 1.1); triggerJelly(1.26, 0.74); playMeow();
+        setState('surprised', 1.1); triggerJelly(1.26, 0.74); playMeow(); vibrate(18);
         pokeVisual = { x: px, y: py, timer: 0.45, maxTimer: 0.45 };
         stats.mood = Math.min(100, stats.mood + 1.5); saveStats();
       } else if (py > H * 0.54 && py < H * 0.91 && mode === 'normal') {
@@ -661,7 +934,8 @@
         pet.ty = Math.max(0.58, Math.min(0.89, py / H));
       }
     } else {
-      saveStats();
+      if (didPetGesture && movedDist > 90) recordBehavior('pet');
+      else saveStats();
     }
   }
   canvas.addEventListener('pointerup', handlePointerEnd);
@@ -683,9 +957,13 @@
     if (btn.id === 'btn-mute') {
       isMuted = !isMuted;
       btn.textContent = isMuted ? '🔇' : '🔊';
+      if (realAudio.bgm) {
+        if (isMuted) realAudio.bgm.pause();
+        else if (bgmStarted) realAudio.bgm.play().catch(() => {});
+      }
       if (!isMuted) playPop();
     } else if (btn.id === 'btn-switch' && allSheets.length > 1) {
-      unlockAudio();
+      unlockAudio(); vibrate(12);
       sheetIdx = (sheetIdx + 1) % allSheets.length;
       spriteFrames = getOrProcessSheet(sheetIdx);
       if (bowl) dockPetToBowl();
@@ -693,10 +971,24 @@
     }
   });
 
+  btnMoment.addEventListener('click', () => {
+    unlockAudio(); playPop(); vibrate(12);
+    if (pendingMomentId) {
+      triggerMoment(pendingMomentId, true);
+    } else if (availableMoments.size > 0) {
+      triggerMoment(Array.from(availableMoments)[0], true);
+    } else {
+      bowl = null; setMode('normal');
+      pet.tx = 0.5; pet.ty = 0.76;
+      triggerJump(-330); setState('purr', 1.2); playMeow();
+      for (let i = 0; i < 4; i++) spawnHeart(pet.x * W, pet.y * H - 40);
+    }
+  });
+
   document.getElementById('hud-bottom').addEventListener('click', (e) => {
     const btn = e.target.closest('.act-btn');
     if (!btn) return;
-    playPop();
+    unlockAudio(); playPop(); vibrate(8);
     switch (btn.id) {
       case 'btn-feed':
         setMode('normal');
@@ -720,7 +1012,7 @@
 
   document.getElementById('btn-rinse').addEventListener('click', (e) => {
     if (rinseState.active) return;
-    unlockAudio(); playSplash(0.24);
+    unlockAudio(); playSplash(0.24); vibrate(14);
     rinseState.active = true; rinseState.timer = 0; rinseState.manualAim = false;
     rinseState.x = pet.x; rinseState.y = pet.y - 0.14;
     e.currentTarget.style.display = 'none';
@@ -728,14 +1020,22 @@
 
   /* ---------------- HUD 髒檢查快取 ---------------- */
   const hudRefs = ['hunger', 'thirst', 'clean', 'mood'].reduce((acc, k) => {
-    acc[k] = { val: document.getElementById(`val-${k}`), bar: document.getElementById(`bar-${k}`), last: -1 };
+    acc[k] = {
+      val: document.getElementById(`val-${k}`),
+      bar: document.getElementById(`bar-${k}`),
+      dot: document.getElementById(`dot-${k}`),
+      last: -1
+    };
     return acc;
   }, {});
 
   function syncHud() {
     for (const k in hudRefs) {
       const v = Math.round(stats[k]), ref = hudRefs[k];
-      if (v !== ref.last) { ref.last = v; ref.val.textContent = v; ref.bar.style.width = v + '%'; }
+      if (v !== ref.last) {
+        ref.last = v; ref.val.textContent = v; ref.bar.style.width = v + '%';
+        if (ref.dot) ref.dot.classList.toggle('show', v < 40);
+      }
     }
   }
 
@@ -743,6 +1043,8 @@
   let eatTimer = 0, saveTimer = 0;
 
   function update(dt) {
+    if (momentActive) return;
+
     stats.hunger = Math.max(0, stats.hunger - dt * 0.025);
     stats.thirst = Math.max(0, stats.thirst - dt * 0.032);
     stats.clean  = Math.max(0, stats.clean  - dt * 0.018);
@@ -770,7 +1072,7 @@
     } else {
       if (pet.state === 'run' && pet.stateTimer <= 0) pet.state = 'idle';
       if (pet.pendingJump) {
-        pet.pendingJump = false; triggerJump(-350); playMeow();
+        pet.pendingJump = false; triggerJump(-350); playMeow(); vibrate(15);
         stats.mood = Math.min(100, stats.mood + 3); saveStats();
       }
     }
@@ -784,13 +1086,15 @@
       bowl.scale += (1 - bowl.scale) * Math.min(1, dt * 14);
       if (bowl.bites <= 0) {
         if ((bowl.emptyTimer -= dt) <= 0) {
+          const wasFood = bowl.type === 'food';
           bowl = null; setState('purr', 1.2); spawnHeart(pet.x * W, pet.y * H - 40);
+          if (wasFood) recordBehavior('feed');
         }
       } else if (dist <= 0.032) {
         pet.facing = bowl.x > pet.x ? 1 : -1;
         if ((eatTimer -= dt) <= 0) {
           eatTimer = 0.58; bowl.bites--; bowl.scale = 1.12;
-          triggerJelly(1.12, 0.88); playEat(bowl.type === 'water');
+          triggerJelly(1.12, 0.88); playEat(bowl.type === 'water'); vibrate(12);
           const bDepth = getDepthScale(bowl.y);
           if (bowl.type === 'food') {
             stats.hunger = Math.min(100, stats.hunger + 8);
@@ -964,7 +1268,7 @@
         ctx.strokeStyle = '#fff'; ctx.lineWidth = e.lw;
         ctx.beginPath(); ctx.ellipse(e.x, e.y, e.r * 1.35, e.r * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
       } else if (e.kind === 'heart') {
-        const s = e.size * 2;
+        const s = e.size * 2.4;
         ctx.drawImage(heartStamp, e.x - s * 0.5, e.y - s * 0.5, s, s);
       }
       ctx.restore();
@@ -1056,10 +1360,10 @@
   }
   requestAnimationFrame(loop);
 
-  /* ---------------- 核心秒開管線 + 分幀非同步去背佇列 ---------------- */
+  /* ---------------- 核心秒開管線 + 背景延遲載入 ---------------- */
   const loadingScreen = document.getElementById('loading-screen');
   const loadingText = document.getElementById('loading-text');
-  let loadedCount = 0, preferredExt = 'webp';
+  let loadedCount = 0, preferredExt = 'webp', primaryPetUrl = '';
   const loadedUrls = new Set(), errorLogs = [];
 
   const taskQueue = [];
@@ -1101,7 +1405,7 @@
         try {
           const bmp = await createImageBitmap(blob);
           loadedUrls.add(src);
-          return downscaleToCanvas(bmp, maxSide);
+          return { img: downscaleToCanvas(bmp, maxSide), url: src };
         } catch (e) {}
       }
       const img = await new Promise((resolve) => {
@@ -1112,7 +1416,7 @@
       });
       if (!img) { if (recordError) errorLogs.push(`${clean}: 解碼失敗`); return null; }
       loadedUrls.add(src);
-      return downscaleToCanvas(img, maxSide);
+      return { img: downscaleToCanvas(img, maxSide), url: src };
     } catch (err) {
       if (recordError) errorLogs.push(`${clean}: ${err.name === 'AbortError' ? '連線逾時' : (err.message || '網路錯誤')}`);
       return null;
@@ -1121,15 +1425,15 @@
 
   async function loadFirstAvailable(candidates, maxSide, countProgress = true) {
     for (const src of candidates) {
-      const img = await fetchAndDecode(src, maxSide, countProgress);
-      if (img) {
+      const res = await fetchAndDecode(src, maxSide, countProgress);
+      if (res) {
         if (countProgress) {
           loadedCount++;
-          loadingText.textContent = `正在載入客廳與角色圖檔 (${loadedCount}/2)...`;
+          loadingText.textContent = `正在開啟鹿角小屋 (${loadedCount}/2)...`;
           if (src.endsWith('.png')) preferredExt = 'png';
           else if (src.endsWith('.webp')) preferredExt = 'webp';
         }
-        return img;
+        return res;
       }
     }
     return null;
@@ -1139,19 +1443,22 @@
 
   function startBackgroundLazyLoad() {
     const run = () => {
-      for (const base of CONFIG.EXTRA_PET_BASES) {
-        loadFirstAvailable(orderedUrls(base), 1024, false).then((img) => {
-          if (img) {
-            allSheets.push(img);
-            if (allSheets.length > 1) document.getElementById('btn-switch').style.display = 'block';
+      for (const group of CONFIG.EXTRA_PET_GROUPS) {
+        if (group.includes(primaryPetUrl)) continue;
+        loadFirstAvailable(group, 1024, false).then((res) => {
+          if (res) {
+            allSheets.push(res.img);
+            if (allSheets.length > 1) document.getElementById('btn-switch').style.display = 'flex';
           }
         });
       }
       for (const spec of CONFIG.PROPS) {
-        loadFirstAvailable(orderedUrls(spec.base), spec.maxSide, false).then((img) => {
-          if (img) enqueueTask(() => { propAssets[spec.key] = processGridSheet(img, spec.cols, spec.rows, CONFIG.TOLERANCE, spec.maxSide); });
+        loadFirstAvailable(orderedUrls(spec.base), spec.maxSide, false).then((res) => {
+          if (res) enqueueTask(() => { propAssets[spec.key] = processGridSheet(res.img, spec.cols, spec.rows, CONFIG.TOLERANCE, spec.maxSide); });
         });
       }
+      probeOptionalAudio();
+      probeOptionalMoments();
     };
     if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 600 });
     else setTimeout(run, 60);
@@ -1160,11 +1467,11 @@
   Promise.all([
     loadFirstAvailable(CONFIG.BG_CANDIDATES, 1080, true),
     loadFirstAvailable(CONFIG.PRIMARY_PETS, 1024, true)
-  ]).then(([img1, img2]) => {
-    for (const img of [img1, img2].filter(Boolean)) {
-      const nw = img.naturalWidth || img.width, nh = img.naturalHeight || img.height;
-      if (nh > nw * 1.2 && !bgImg) bgImg = img;
-      else if (nh <= nw * 1.2) allSheets.push(img);
+  ]).then(([r1, r2]) => {
+    for (const r of [r1, r2].filter(Boolean)) {
+      const nw = r.img.naturalWidth || r.img.width, nh = r.img.naturalHeight || r.img.height;
+      if (nh > nw * 1.2 && !bgImg) bgImg = r.img;
+      else if (nh <= nw * 1.2) { allSheets.push(r.img); primaryPetUrl = r.url; }
     }
     if (bgImg && allSheets.length > 0) {
       rebuildBgCache(true);
