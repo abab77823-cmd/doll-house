@@ -93,7 +93,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 </div>
 <div id="install-modal" class="fc">
 <div class="mc">
-<h3><span>📲 安裝「鹿角小屋」</span><span style="font-size:11px;color:#8c6e54">v2.3.0</span></h3>
+<h3><span>📲 安裝「鹿角小屋」</span><span style="font-size:11px;color:#8c6e54">v2.3.1</span></h3>
 <div id="diag-info" class="db">正在檢查離線與媒體狀態...</div>
 <div style="font-size:12px;color:#5a4230"><b>Brave / Chrome 安裝：</b><br>點瀏覽器選單 <b>⋮</b> →「<b>安裝應用程式</b>」即可全螢幕離線啟動；更新後若畫面異常請點下方清快取。</div>
 <div class="ma"><button id="btn-force-refresh" class="mb s" type="button">🔄 清快取更新</button><button id="btn-close-modal" class="mb p" type="button">知道了</button></div>
@@ -108,9 +108,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 <script>
 (()=>{
 const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// 步態切換開關：'crossfade'（4 格低頻柔和淡入）｜ 'glide'（單一穩定姿態滑步 + 微幅呼吸）
+const RUN_MODE='crossfade';
 const CFG={
-VER:'2.3.0',SAVE_KEY:'antler_house_pet_v2',LEGACY_KEY:'doll_house_pet_v1',
+VER:'2.3.1',SAVE_KEY:'antler_house_pet_v2',LEGACY_KEY:'doll_house_pet_v1',
 TOL:22,RUN_TOL:24,MAX_FX:120,
+RUN_MODE,RUN_FPS:4.8,RUN_FADE_MS:55,TURN_FADE_MS:80,
 BG:['./bg.webp','./bg.png','./bg.jpg','./1797163576685.png'],
 PETS:['./dog_sheet.webp','./dog_sheet.png','./cat_sheet.webp','./cat_sheet.png','./1797164321685.png'],
 RUN_DOG:['./dog_run_sheet.webp','./dog_run_sheet.png','./dog_run_sheet.jpg'],
@@ -199,6 +202,7 @@ const sc=Math.max(tw/bw,th/bh),dw=bw*sc,dh=bh*sc;
 off.getContext('2d').drawImage(bgImg,(tw-dw)/2,(th-dh)/2,dw,dh);
 bgCache=off;cBgW=tw;cBgH=th;
 }
+let petReady=false;
 function syncViewport(imm=false){
 if(!hasDvh)document.documentElement.style.setProperty('--app-h',Math.round(visualViewport?visualViewport.height:innerHeight)+'px');
 const r=appEl.getBoundingClientRect();W=r.width;H=r.height;
@@ -206,6 +210,9 @@ canvas.width=Math.round(W*DPR);canvas.height=Math.round(H*DPR);
 ctx.setTransform(DPR,0,0,DPR,0,0);
 if(imm)rebuildBgCache(true);
 else{clearTimeout(rsTm);rsTm=setTimeout(()=>rebuildBgCache(false),150);}
+if(petReady&&!cuddle.active){
+pet.x=clampPetX(pet.x,pet.y);pet.tx=clampPetX(pet.tx,pet.ty);
+}
 }
 addEventListener('resize',()=>syncViewport(false));
 addEventListener('orientationchange',()=>setTimeout(()=>syncViewport(true),120));
@@ -483,9 +490,9 @@ bowl=null;pokeVisual=null;
 if(mode!=='normal')setMode('normal');
 rinseState.active=rinseState.manual=false;bubbles.length=0;wand.active=false;
 resetPtr();
-pet.vx=pet.vy=pet.speed=0;pet.isMoving=false;pet.moveBlend=0;pet.moveTilt=0;
+pet.vx=pet.vy=pet.speed=0;pet.isMoving=false;pet.moveBlend=0;
 pet.jumpY=pet.jumpVy=0;pet.pendingJump=false;pet.shakeTimer=0;
-pet.tx=pet.x;pet.ty=pet.y;pet.facing=-1;pet.state='idle';pet.stateTimer=0;
+pet.tx=pet.x;pet.ty=pet.y;setFacing(-1);pet.state='idle';pet.stateTimer=0;
 cuddle.active=true;cuddle.t=0;cuddle.startX=pet.x;cuddle.startY=pet.y;
 cuddle.kissDone=false;cuddle.patCount=0;cuddle.landDone=false;
 cuddle.patRecoil=0;cuddle.patRecoilV=0;
@@ -498,8 +505,8 @@ if(!cuddle.active&&!momentActive)return;
 cuddle.active=false;momentActive=false;
 btnMoment.classList.remove('playing');
 resetPtr();
-pet.x=cuddle.startX;pet.y=cuddle.startY;pet.tx=cuddle.startX;pet.ty=cuddle.startY;
-pet.vx=pet.vy=pet.speed=0;pet.isMoving=false;pet.moveBlend=0;pet.moveTilt=0;
+pet.x=clampPetX(cuddle.startX,cuddle.startY);pet.y=cuddle.startY;pet.tx=pet.x;pet.ty=pet.y;
+pet.vx=pet.vy=pet.speed=0;pet.isMoving=false;pet.moveBlend=0;
 if(!interrupted){
 setState('purr',1.35);
 stats.mood=Math.min(100,stats.mood+8);
@@ -607,16 +614,13 @@ m,dp:dpStart,alpha,headR,pCx,shY,shW,headX,headY,headTilt,
 lShX,lShY,lElX,lElY,lHandX,lHandY,lHandAng,
 rShX,rShY,rElX,rElY,rHandX,rHandY,rHandAng,rHandMode,patPress,
 noseX,noseY,buttX,buttY,
-petOverride:{x:dogX,y:dogY,rot:dogRot,sx:liftSx,sy:liftSy,shadowX:startPx,shadowY:startPy-3*dpStart,shadowSc,shadowAlpha}
+petOverride:{x:dogX,y:dogY,rot:dogRot,sx:liftSx,sy:liftSy,shadowX:startPx,shadowY:startPy-2*dpStart,shadowSc,shadowAlpha}
 };
 }
 function updateCuddle(dt){
 try{
 cuddle.t+=dt;
-if(pet.facingVisual!==pet.facing){
-const df=pet.facing-pet.facingVisual,fs=Math.sign(df)*14.8*dt;
-pet.facingVisual=Math.abs(fs)>=Math.abs(df)?pet.facing:pet.facingVisual+fs;
-}
+stepTurnFade(dt);
 cuddle.patRecoilV+=(-cuddle.patRecoil*190-cuddle.patRecoilV*14)*dt;
 cuddle.patRecoil+=cuddle.patRecoilV*dt;
 const pose=computeCuddlePose(cuddle.t);
@@ -809,12 +813,23 @@ saveStats();
 let lastT=performance.now();
 const pet={
 x:.5,y:.76,tx:.5,ty:.76,vx:0,vy:0,speed:0,isMoving:false,
-facing:-1,facingVisual:-1,state:'idle',stateTimer:0,runPhase:0,
-moveBlend:0,moveTilt:0,
+facing:-1,prevFacing:-1,turnFadeT:1,state:'idle',stateTimer:0,
+runPhase:0,runFrame:0,prevRunFrame:0,runFadeT:1,
+moveBlend:0,
 scaleX:1,scaleY:1,velScaleX:0,velScaleY:0,jumpY:0,jumpVy:0,
 pendingJump:false,shakeTimer:0,roam:false,roamTimer:0,
-idleClock:0,quirkType:0,quirkT:0,quirkDur:0,quirkNext:3.4
+idleClock:0
 };
+function setFacing(dir){
+if(dir!==1&&dir!==-1)return;
+if(dir!==pet.facing){pet.prevFacing=pet.facing;pet.facing=dir;pet.turnFadeT=0;}
+}
+function stepTurnFade(dt){
+if(pet.turnFadeT<1){
+const dur=Math.max(.001,CFG.TURN_FADE_MS/1000);
+pet.turnFadeT=Math.min(1,pet.turnFadeT+dt/dur);
+}
+}
 let mode='normal',bowl=null,pokeVisual=null;
 const wand={active:false,x:.5,y:.45},bubbles=[],effects=[];
 const petVisual={active:false,x:0,y:0,tilt:0,phase:0,alpha:0};
@@ -825,21 +840,6 @@ const triggerJump=(vy=-340)=>{if(pet.jumpY===0){pet.jumpVy=vy;pet.scaleX=.86;pet
 const pushFx=it=>{if(effects.length>=CFG.MAX_FX)effects.shift();effects.push(it);};
 const spawnHeart=(px,py)=>pushFx({k:'heart',x:px+(Math.random()-.5)*42,y:py-24,vy:-48-Math.random()*28,life:1.15,max:1.15,sz:17+Math.random()*9});
 const spawnGlowRipple=(x,y,maxR=44,col='255,214,228',lw=2.6,dur=.58)=>pushFx({k:'glowRipple',x,y,r:6,maxR,col,lw,life:dur,max:dur});
-function spawnDust(px,py,dirX,dp,power=1){
-const n=power>.7?3:2;
-for(let i=0;i<n;i++){
-pushFx({
-k:'dust',
-x:px-dirX*(8+Math.random()*14)*dp+(Math.random()-.5)*14*dp,
-y:py-(2+Math.random()*5)*dp,
-vx:(-dirX*(22+Math.random()*26)+(Math.random()-.5)*16)*dp,
-vy:-(12+Math.random()*18)*dp,
-r:(3.2+Math.random()*2.8)*dp,
-maxR:(7.5+Math.random()*4.5)*dp,
-life:.42+Math.random()*.16,max:.58
-});
-}
-}
 const getDepth=ny=>.65+clamp((ny-.56)/.36,0,1)*.52;
 function spawnBubble(px,py){
 const dp=getDepth(pet.y);if(bubbles.length>75)bubbles.shift();
@@ -865,19 +865,34 @@ r:(sp?2.1:1.7)+Math.random()*1.8,col:'rgba(185,236,255,.9)',life:sp?.35:.22,max:
 }
 function getFrameMetrics(oy=pet.y,forceIdle=false){
 if(spriteFrames.length<4)return null;
-const dp=getDepth(oy),isRun=!forceIdle&&pet.state==='run'&&!!dogRun&&!!allSheets[sheetIdx]?.isDog;
-const f=isRun?dogRun.frames[(pet.runPhase|0)&3]:spriteFrames[forceIdle?0:pet.state==='purr'?1:pet.state==='surprised'?2:pet.state==='run'?3:0];
+const dp=getDepth(oy);
+const useGlide=CFG.RUN_MODE==='glide';
+const isRun=!forceIdle&&!useGlide&&pet.state==='run'&&!!dogRun&&!!allSheets[sheetIdx]?.isDog;
+const f=isRun?dogRun.frames[pet.runFrame&3]:spriteFrames[forceIdle||useGlide&&pet.state==='run'?0:pet.state==='purr'?1:pet.state==='surprised'?2:pet.state==='run'?3:0];
+const prevF=isRun?dogRun.frames[pet.prevRunFrame&3]:null;
 const rw=isRun?dogRun.w:f.bbox.w,rh=isRun?dogRun.h:f.bbox.h;
 const ratio=Math.min((H*.27*dp)/rh,(W*.64)/rw);
-return{f,dp,ratio,drawW:f.bbox.w*ratio,drawH:f.bbox.h*ratio,isRun};
+const refW=isRun?dogRun.w:spriteFrames[0].bbox.w;
+return{f,prevF,fadeU:isRun?pet.runFadeT:1,dp,ratio,drawW:f.bbox.w*ratio,drawH:f.bbox.h*ratio,refDrawW:refW*ratio,isRun};
 }
+function getHorizontalPad(ny=pet.y){
+if(W<=0)return .24;
+const mIdle=getFrameMetrics(ny,true);
+let drawW=mIdle?mIdle.drawW:W*.44;
+if(dogRun&&allSheets[sheetIdx]?.isDog){
+const dp=getDepth(ny),rRun=Math.min((H*.27*dp)/dogRun.h,(W*.64)/dogRun.w);
+drawW=Math.max(drawW,dogRun.w*rRun);
+}
+return clamp((drawW*.5+12)/W,.16,.36);
+}
+const clampPetX=(nx,ny=pet.y)=>{const p=getHorizontalPad(ny);return clamp(nx,p,1-p);};
 function dockPetToBowl(){
 if(!bowl)return;
 const dockY=.76,m=getFrameMetrics(dockY,true);
 bowl.y=.83;pet.ty=dockY;
 const petHW=m?(m.drawW*.5)/W:.22,bowlHW=((bowl.type==='food'?44:47)*getDepth(bowl.y))/W,gap=bowlHW+petHW-.02;
-if(bowl.type==='food'){bowl.x=.20;pet.tx=Math.min(.75,bowl.x+gap);}
-else{bowl.x=.80;pet.tx=Math.max(.25,bowl.x-gap);}
+if(bowl.type==='food'){bowl.x=.20;pet.tx=clampPetX(bowl.x+gap,dockY);}
+else{bowl.x=.80;pet.tx=clampPetX(bowl.x-gap,dockY);}
 }
 function isPointOnPet(px,py){
 const m=getFrameMetrics();if(!m)return false;
@@ -918,7 +933,11 @@ movedDist+=step;downX=px;downY=py;
 if(rinseState.active){rinseState.manual=true;rinseState.x=px/W;rinseState.y=py/H;return;}
 if(mode==='toy'){
 wand.x=px/W;wand.y=py/H;
-if(step>2&&Math.random()<.35){pet.stateTimer=0;pet.tx=clamp(wand.x,.15,.85);pet.ty=clamp(Math.max(.62,wand.y+.12),.60,.88);}
+if(step>2&&Math.random()<.35){
+pet.stateTimer=0;
+const ty=clamp(Math.max(.62,wand.y+.12),.60,.88);
+pet.ty=ty;pet.tx=clampPetX(wand.x,ty);
+}
 return;
 }
 if(mode==='bath'&&isPointOnPet(px,py)&&step>1.5){spawnBubble(px,py);setState('purr',.45);playPurr();return;}
@@ -936,16 +955,19 @@ resetPtr();
 if(momentActive||rinseState.active)return;
 const r=canvas.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
 if(mode==='toy'){
-pet.stateTimer=0;pet.tx=clamp(px/W,.15,.85);pet.ty=clamp(Math.max(.62,py/H+.08),.60,.88);
+pet.stateTimer=0;
+const ty=clamp(Math.max(.62,py/H+.08),.60,.88);
+pet.ty=ty;pet.tx=clampPetX(px/W,ty);
 pet.pendingJump=true;return;
 }
 if(movedDist<14){
 if(hitOnDown){
-setState('surprised',1.1);triggerJelly(1.26,.74);playMeow();vibrate(18);
+setState('surprised',1.1);triggerJelly(1.22,.78);playMeow();vibrate(18);
 pokeVisual={x:px,y:py,t:.45,max:.45};stats.mood=Math.min(100,stats.mood+1.5);saveStats();
 }else if(py>H*.54&&py<H*.91&&mode==='normal'){
 bowl=null;pet.pendingJump=false;pet.stateTimer=0;
-pet.tx=clamp(px/W,.14,.86);pet.ty=clamp(py/H,.58,.89);
+const ty=clamp(py/H,.58,.89);
+pet.ty=ty;pet.tx=clampPetX(px/W,ty);
 }
 }else{if(didPet&&movedDist>90)recordBehavior('pet');else saveStats();}
 });
@@ -970,7 +992,8 @@ if(!isMuted){unlockAudio();playPop();}
 }else if(b.id==='btn-switch'&&!momentActive&&allSheets.length>1){
 unlockAudio();vibrate(12);
 sheetIdx=(sheetIdx+1)%allSheets.length;spriteFrames=getOrProcessSheet(sheetIdx);
-if(bowl)dockPetToBowl();triggerJelly(1.2,.8);playMeow();
+pet.x=clampPetX(pet.x,pet.y);pet.tx=clampPetX(pet.tx,pet.ty);
+if(bowl)dockPetToBowl();triggerJelly(1.14,.86);playMeow();
 }
 });
 btnMoment.addEventListener('click',()=>{
@@ -1012,66 +1035,61 @@ stats.mood=Math.max(0,stats.mood-dt*.020);
 if((saveT+=dt)>=5){saveT=0;saveStats();}
 syncHud();
 if(pet.roam&&mode==='normal'&&!bowl&&(pet.roamTimer-=dt)<=0){
-pet.tx=.2+Math.random()*.6;pet.ty=.62+Math.random()*.24;pet.roamTimer=3.2+Math.random()*2.5;
+const ty=.62+Math.random()*.24,p=getHorizontalPad(ty);
+pet.ty=ty;pet.tx=p+Math.random()*Math.max(.04,1-p*2);
+pet.roamTimer=3.4+Math.random()*2.6;
 }
 if(pet.stateTimer>0&&(pet.stateTimer-=dt)<=0&&pet.state!=='run')pet.state='idle';
 if(pet.shakeTimer>0)pet.shakeTimer=Math.max(0,pet.shakeTimer-dt);
 pet.idleClock+=dt;
+pet.tx=clampPetX(pet.tx,pet.ty);
 const dx=pet.tx-pet.x,dy=pet.ty-pet.y,dist=Math.hypot(dx,dy);
-if(dist>.008){
-if(!pet.isMoving){
-pet.isMoving=true;
-if(pet.jumpY===0)triggerJelly(1.09,.90);
-}
-const maxSp=pet.pendingJump?.58:.38,arriveR=.145;
-const desiredSp=dist<arriveR?maxSp*Math.max(.14,Math.pow(dist/arriveR,.68)):maxSp;
+if(dist>.006){
+if(!pet.isMoving){pet.isMoving=true;}
+const maxSp=pet.pendingJump?.46:.30,arriveR=.22;
+const decel=dist<arriveR?Math.max(.08,Math.pow(dist/arriveR,.78)):1;
+const desiredSp=maxSp*decel;
 const dvx=(dx/dist)*desiredSp,dvy=(dy/dist)*desiredSp;
-const curSp=Math.hypot(pet.vx,pet.vy),steer=desiredSp>=curSp?7.8:11.5;
+const curSp=Math.hypot(pet.vx,pet.vy);
+const steer=desiredSp>=curSp?4.2:5.8;
 const sk=Math.min(1,dt*steer);
 pet.vx+=(dvx-pet.vx)*sk;pet.vy+=(dvy-pet.vy)*sk;
 const stepX=pet.vx*dt,stepY=pet.vy*dt,stepLen=Math.hypot(stepX,stepY);
 if(stepLen>=dist){pet.x=pet.tx;pet.y=pet.ty;}else{pet.x+=stepX;pet.y+=stepY;}
+pet.x=clampPetX(pet.x,pet.y);
 pet.speed=Math.hypot(pet.vx,pet.vy);
-if(Math.abs(dx)>.005)pet.facing=dx>0?1:-1;
-const spRatio=clamp(pet.speed/.38,0,1.5);
-const prevStep=Math.floor(pet.runPhase*.5);
+if(Math.abs(dx)>.008)setFacing(dx>0?1:-1);
+const spRatio=clamp(pet.speed/maxSp,.45,1.08);
 if(pet.stateTimer<=0)pet.state='run';
-pet.runPhase=(pet.runPhase+dt*(3.6+spRatio*6.4))%4;
-if(Math.floor(pet.runPhase*.5)!==prevStep&&pet.speed>.085&&pet.jumpY===0){
-const dp=getDepth(pet.y);
-spawnDust(pet.x*W,pet.y*H-2*dp,pet.vx>=0?1:-1,dp,spRatio);
+if(CFG.RUN_MODE!=='glide'){
+const fps=CFG.RUN_FPS*(.68+spRatio*.32);
+pet.runPhase=(pet.runPhase+dt*fps)%4;
+const nextFrame=(pet.runPhase|0)&3;
+if(nextFrame!==pet.runFrame){
+pet.prevRunFrame=pet.runFrame;
+pet.runFrame=nextFrame;
+pet.runFadeT=0;
 }
-pet.moveBlend+=(Math.min(1.25,spRatio)-pet.moveBlend)*Math.min(1,dt*11);
-const tgtTilt=clamp(pet.vx*.25,-.11,.11)+Math.sin(pet.runPhase*Math.PI*.5)*.024*Math.min(1,spRatio);
-pet.moveTilt+=(tgtTilt-pet.moveTilt)*Math.min(1,dt*12);
+}
+pet.moveBlend=Math.min(1,pet.moveBlend+dt*6);
 }else{
 if(pet.isMoving){
-const landPow=clamp(pet.speed/.38,.2,1);
 pet.isMoving=false;pet.x=pet.tx;pet.y=pet.ty;pet.vx=0;pet.vy=0;pet.speed=0;
-if(pet.jumpY===0&&!pet.pendingJump)triggerJelly(1+.08*landPow,1-.075*landPow);
 }
-pet.moveBlend=Math.max(0,pet.moveBlend-dt*5.8);
-pet.moveTilt+=(0-pet.moveTilt)*Math.min(1,dt*11);
-if(pet.state==='run'&&pet.stateTimer<=0&&pet.moveBlend<=.08){pet.state='idle';pet.runPhase=0;}
+pet.moveBlend=Math.max(0,pet.moveBlend-dt*6);
+if(pet.state==='run'&&pet.stateTimer<=0){
+pet.state='idle';pet.runPhase=0;pet.runFrame=0;pet.prevRunFrame=0;pet.runFadeT=1;
+}
 if(pet.pendingJump){pet.pendingJump=false;triggerJump(-350);playMeow();vibrate(15);stats.mood=Math.min(100,stats.mood+3);saveStats();}
 }
-if(pet.facingVisual!==pet.facing){
-const df=pet.facing-pet.facingVisual,fs=Math.sign(df)*14.8*dt;
-if(Math.abs(fs)>=Math.abs(df))pet.facingVisual=pet.facing;
-else pet.facingVisual+=fs;
+if(pet.runFadeT<1){
+const fDur=Math.max(.001,CFG.RUN_FADE_MS/1000);
+pet.runFadeT=Math.min(1,pet.runFadeT+dt/fDur);
 }
-if((pet.state==='idle'||pet.state==='purr')&&!pet.isMoving&&pet.jumpY===0){
-if(pet.quirkT>0)pet.quirkT=Math.max(0,pet.quirkT-dt);
-else if((pet.quirkNext-=dt)<=0){
-pet.quirkType=1+((Math.random()*3)|0);
-pet.quirkDur=pet.quirkType===3?.85:1.35;
-pet.quirkT=pet.quirkDur;
-pet.quirkNext=3.6+Math.random()*3.8;
-}
-}else if(pet.quirkT>0)pet.quirkT=Math.max(0,pet.quirkT-dt*3);
+stepTurnFade(dt);
 if(pet.jumpY<0||pet.jumpVy!==0){
 pet.jumpY+=pet.jumpVy*dt;pet.jumpVy+=1100*dt;
-if(pet.jumpY>=0){pet.jumpY=pet.jumpVy=0;triggerJelly(1.18,.82);}
+if(pet.jumpY>=0){pet.jumpY=pet.jumpVy=0;triggerJelly(1.14,.86);}
 }
 if(bowl){
 bowl.sc+=(1-bowl.sc)*Math.min(1,dt*14);
@@ -1081,9 +1099,9 @@ const isF=bowl.type==='food';bowl=null;setState('purr',1.2);spawnHeart(pet.x*W,p
 if(isF)recordBehavior('feed');
 }
 }else if(dist<=.032){
-pet.facing=bowl.x>pet.x?1:-1;
+setFacing(bowl.x>pet.x?1:-1);
 if((eatT-=dt)<=0){
-eatT=.58;bowl.bites--;bowl.sc=1.12;triggerJelly(1.12,.88);playEat(bowl.type==='water');vibrate(12);
+eatT=.58;bowl.bites--;bowl.sc=1.12;triggerJelly(1.10,.90);playEat(bowl.type==='water');vibrate(12);
 const bd=getDepth(bowl.y);
 if(bowl.type==='food'){stats.hunger=Math.min(100,stats.hunger+8);spawnCrumbs(bowl.x*W,bowl.y*H,bd);}
 else{stats.thirst=Math.min(100,stats.thirst+8);pushFx({k:'ripple',x:bowl.x*W,y:bowl.y*H-44*bd,r:4*bd,maxR:26*bd,lw:1.6*bd,life:.65,max:.65});}
@@ -1113,8 +1131,8 @@ if((bubbles.length===0&&rinseState.timer>=rinseState.minDur)||rinseState.timer>=
 stepPetSpringAndFx(dt);
 }
 function stepPetSpringAndFx(dt){
-pet.velScaleX+=((1-pet.scaleX)*165-pet.velScaleX*12.5)*dt;
-pet.velScaleY+=((1-pet.scaleY)*165-pet.velScaleY*12.5)*dt;
+pet.velScaleX+=((1-pet.scaleX)*165-pet.velScaleX*13.5)*dt;
+pet.velScaleY+=((1-pet.scaleY)*165-pet.velScaleY*13.5)*dt;
 pet.scaleX+=pet.velScaleX*dt;pet.scaleY+=pet.velScaleY*dt;
 if(pokeVisual&&(pokeVisual.t-=dt)<=0)pokeVisual=null;
 if(!petVisual.active&&petVisual.alpha>0)petVisual.alpha=Math.max(0,petVisual.alpha-dt*4.2);
@@ -1174,43 +1192,43 @@ ctx.beginPath();ctx.ellipse(bx,topY,lr*1.4,lr*.45,0,0,Math.PI*2);ctx.stroke();ct
 }
 }
 function renderPet(m,override=null){
-const{f,dp,ratio,isRun}=m;
-let px=pet.x*W,py=pet.y*H,hop=0,totalRot=0,sx=pet.scaleX,sy=pet.scaleY,shx=0;
-let shadowX=px,shadowY=py-3*dp,shadowSc=1,shadowAlpha=.30;
+const{f,prevF,fadeU,dp,ratio,refDrawW,isRun}=m;
+let px=pet.x*W,py=pet.y*H,totalRot=0,sx=pet.scaleX,sy=pet.scaleY,shx=0;
+let shadowX=px,shadowY=py-2*dp,shadowSc=1,shadowAlpha=.30;
 if(override){
 px=override.x;py=override.y;totalRot=override.rot||0;
 sx*=override.sx||1;sy*=override.sy||1;
 shadowX=override.shadowX;shadowY=override.shadowY;
 shadowSc=override.shadowSc;shadowAlpha=override.shadowAlpha;
 }else{
-const mb=pet.moveBlend;
-const strideWave=Math.abs(Math.sin(pet.runPhase*Math.PI));
-hop=mb>.01?strideWave*(isRun?5.5:11.5)*dp*Math.min(1.15,mb):0;
-const gaitSq=mb>.01?(strideWave-.45)*.075*Math.min(1,mb):0;
-sx*=1-gaitSq*.8;sy*=1+gaitSq;
-const isIdleState=(pet.state==='idle'||pet.state==='purr')&&mb<.15;
-const br=isIdleState?Math.sin(pet.idleClock*2.5)*.017:0;
-const qEnv=isIdleState&&pet.quirkT>0?Math.sin((1-pet.quirkT/pet.quirkDur)*Math.PI):0;
-let idleRot=isIdleState?Math.sin(pet.idleClock*1.15)*.013:0;
-if(isIdleState&&pet.state==='purr')idleRot+=Math.sin(pet.idleClock*5.4)*.028;
-if(pet.quirkType===1)idleRot+=qEnv*.052;
-else if(pet.quirkType===2)idleRot-=qEnv*.052;
-const idleSq=pet.quirkType===3?qEnv*.036:0;
-sx*=(1-br)*(1+idleSq*.9);sy*=(1+br)*(1-idleSq);
-totalRot=pet.moveTilt+idleRot;
+const allowBreath=!isRun&&(pet.state==='idle'||pet.state==='purr'||(CFG.RUN_MODE==='glide'&&pet.state==='run'));
+const br=allowBreath?Math.sin(pet.idleClock*2.3)*.013:0;
+sx*=1-br;sy*=1+br;
 shx=pet.shakeTimer>0?Math.sin(pet.shakeTimer*68)*8*dp*(pet.shakeTimer/.68):0;
-shadowX=px+shx*.35;shadowY=py-3*dp;
-shadowSc=Math.max(.52,1+(pet.jumpY-hop)/260);
+shadowX=px+shx*.35;shadowY=py-2*dp;
+shadowSc=pet.jumpY<0?Math.max(.55,1+pet.jumpY/260):1;
 shadowAlpha=.30*shadowSc;
 }
-const fv=pet.facingVisual,fSign=fv>=0?1:-1,fMag=Math.max(.24,Math.abs(fv));
-const turnLift=(1-Math.abs(fv))*.045;
-renderSoftShadow(shadowX,shadowY,f.bbox.w*ratio*.46*shadowSc,14*dp*shadowSc,shadowAlpha);
-ctx.save();ctx.translate(px+shx,py-hop+(override?0:pet.jumpY));
+renderSoftShadow(shadowX,shadowY,refDrawW*.45*shadowSc,13*dp*shadowSc,shadowAlpha);
+const drawSprite=(frame,dirSign,alpha)=>{
+if(!frame||alpha<=.01)return;
+ctx.save();
+ctx.globalAlpha=alpha;
+ctx.translate(px+shx,py+(override?0:pet.jumpY));
 if(totalRot)ctx.rotate(totalRot);
-ctx.scale(-fSign*fMag*sx,sy*(1+turnLift));
-ctx.drawImage(f.canvas,-f.bbox.anchorX*ratio,-f.bbox.anchorY*ratio,f.canvas.width*ratio,f.canvas.height*ratio);
+ctx.scale(-dirSign*sx,sy);
+ctx.drawImage(frame.canvas,-frame.bbox.anchorX*ratio,-frame.bbox.anchorY*ratio,frame.canvas.width*ratio,frame.canvas.height*ratio);
 ctx.restore();
+};
+if(pet.turnFadeT<1&&pet.prevFacing!==pet.facing){
+drawSprite(f,pet.prevFacing,Math.sqrt(1-pet.turnFadeT));
+drawSprite(f,pet.facing,Math.sqrt(pet.turnFadeT));
+}else if(isRun&&prevF&&fadeU<1){
+drawSprite(prevF,pet.facing,Math.sqrt(1-fadeU));
+drawSprite(f,pet.facing,Math.sqrt(fadeU));
+}else{
+drawSprite(f,pet.facing,1);
+}
 if(!override){
 for(const b of bubbles){
 ctx.save();ctx.globalAlpha=b.alpha;
@@ -1386,6 +1404,7 @@ if(r1)bgImg=r1.img;
 if(r2){allSheets.push({img:r2.img,isDog:/dog/i.test(r2.url)});primaryPetUrl=r2.url;}
 if(bgImg&&allSheets.length>0){
 rebuildBgCache(true);spriteFrames=getOrProcessSheet(0);
+petReady=true;pet.x=clampPetX(pet.x,pet.y);pet.tx=clampPetX(pet.tx,pet.ty);
 render();
 loadingScreen.classList.add('hidden');
 requestAnimationFrame(startLazyLoad);
