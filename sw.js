@@ -1,5 +1,5 @@
-const CACHE_NAME='antler-house-v2.2.0';
-const CORE=['./','./index.html','./manifest.json','./icon-192.webp','./icon-512.webp'];
+const CACHE_NAME='antler-house-v2.3.0';
+const CORE=['./','./index.html','./manifest.json','./bg.webp','./dog_sheet.webp','./icon-192.webp','./icon-512.webp'];
 self.addEventListener('install',e=>{
 e.waitUntil(caches.open(CACHE_NAME).then(c=>Promise.allSettled(CORE.map(u=>c.add(u)))).then(()=>self.skipWaiting()));
 });

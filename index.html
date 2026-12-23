@@ -9,6 +9,8 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icon-192.webp" type="image/webp">
 <link rel="apple-touch-icon" href="./icon-192.webp">
+<link rel="preload" href="./bg.webp" as="image" type="image/webp" fetchpriority="high">
+<link rel="preload" href="./dog_sheet.webp" as="image" type="image/webp" fetchpriority="high">
 <title>鹿角小屋</title>
 <style>
 :root{--glass:rgba(255,250,244,.80);--bdr:rgba(255,255,255,.68);--shd:0 4px 12px rgba(34,22,12,.18);--app-h:100dvh}
@@ -34,8 +36,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .hm{border-radius:12px;color:#4a3525;font-size:12px;font-weight:800;padding:6px 9px;cursor:pointer}
 .hm:active,.ac:active,#btn-moment:active,.act:active{transform:scale(.93)}
 #btn-install.can-install{background:linear-gradient(180deg,#ffe09e 0%,#f2b857 100%);color:#42280d;border-color:#fff5dc}
-#btn-moment{position:absolute;right:12px;bottom:calc(98px + env(safe-area-inset-bottom));z-index:11;width:48px;height:48px;border-radius:50%;cursor:pointer;transition:transform .15s,box-shadow .25s}
+#btn-moment{position:absolute;right:12px;bottom:calc(98px + env(safe-area-inset-bottom));z-index:11;width:48px;height:48px;border-radius:50%;cursor:pointer;transition:transform .15s,box-shadow .25s,opacity .2s}
 #btn-moment.ready{box-shadow:0 0 0 4px rgba(255,180,200,.55),0 4px 16px rgba(236,64,122,.45);animation:pp 1.6s ease-in-out infinite}
+#btn-moment.playing{box-shadow:0 0 0 4px rgba(255,232,198,.72),0 4px 18px rgba(244,162,130,.52);opacity:.88;pointer-events:none}
 @keyframes pp{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
 #btn-rinse{display:none;position:absolute;bottom:calc(102px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:12;border:1.5px solid rgba(255,255,255,.6);border-radius:99px;background:linear-gradient(180deg,#4fc3f7 0%,#0288d1 100%);color:#fff;font-size:14px;font-weight:800;padding:10px 24px;box-shadow:0 6px 18px rgba(2,136,209,.42);cursor:pointer}
 #btn-rinse:active{transform:translateX(-50%) scale(.94)}
@@ -43,14 +46,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .act{position:relative;flex:1;border-radius:18px;color:#5a4230;padding:9px 2px 7px;font-size:11px;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;transition:transform .1s,background .18s}
 .act svg{width:24px;height:24px}
 .act.active{background:linear-gradient(180deg,#f5d89e 0%,#e4b464 100%);color:#4a2f14;border-color:#fff6e0}
-#moment-overlay,#install-modal{position:absolute;inset:0;z-index:25;opacity:0;pointer-events:none;transition:opacity .25s ease}
-#moment-overlay{background:radial-gradient(circle,rgba(255,244,230,.16) 0%,rgba(24,16,10,.86) 100%)}
-#moment-overlay.active,#install-modal.active{opacity:1;pointer-events:auto}
-#moment-video{width:100%;height:100%;object-fit:cover;transform:scale(1.06);transition:transform .45s cubic-bezier(.22,1,.36,1)}
-#moment-overlay.active #moment-video{transform:scale(1)}
-#moment-caption{position:absolute;bottom:max(28px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:7px 16px;border-radius:99px;background:rgba(34,22,14,.62);color:#fff7ee;font-size:12px;font-weight:700;white-space:nowrap}
-#btn-skip-moment{position:absolute;top:max(16px,env(safe-area-inset-top));right:14px;border:1px solid rgba(255,255,255,.45);border-radius:99px;background:rgba(30,20,14,.55);color:#fff;font-size:12px;font-weight:700;padding:6px 13px;cursor:pointer}
-#install-modal{z-index:28;background:rgba(20,14,10,.68);padding:20px}
+#install-modal{position:absolute;inset:0;z-index:28;opacity:0;pointer-events:none;transition:opacity .25s ease;background:rgba(20,14,10,.68);padding:20px}
+#install-modal.active{opacity:1;pointer-events:auto}
 .mc{width:min(100%,340px);border-radius:20px;padding:18px;color:#4a3525;background:rgba(255,251,246,.96);box-shadow:0 12px 32px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.55}
 .mc h3{font-size:16px;color:#3d2817;display:flex;justify-content:space-between;align-items:center}
 .db{background:#f5ece2;border-radius:12px;padding:10px 12px;font-size:12px}
@@ -85,7 +82,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 <button id="btn-install" class="hm glass" type="button">📲 安裝</button>
 </div>
 </div>
-<button id="btn-moment" class="glass fc" type="button" aria-label="互動特寫"><svg width="26" height="26" viewBox="0 0 24 24" fill="#8b6246"><use href="#i-paw"/></svg></button>
+<button id="btn-moment" class="glass fc" type="button" aria-label="抱抱互動"><svg width="26" height="26" viewBox="0 0 24 24" fill="#8b6246"><use href="#i-paw"/></svg></button>
 <button id="btn-rinse" type="button">🚿 沖水洗淨</button>
 <div id="hud-bottom">
 <button class="act glass" id="btn-feed" type="button"><span class="ad fc" id="dot-hunger">!</span><svg viewBox="0 0 24 24" fill="#8c6239"><path d="M7 3v7a2.5 2.5 0 0 0 2 2.45V21h2v-8.55A2.5 2.5 0 0 0 13 10V3h-1.6v5.5h-1V3H8.6v5.5h-1V3H7zm9.5 0c-1.8 0-3 1.9-3 4.5 0 1.9.8 3.5 2 4.1V21h2v-9.4c1.2-.6 2-2.2 2-4.1 0-2.6-1.2-4.5-3-4.5z"/></svg><span>餵飯</span></button>
@@ -94,14 +91,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 <button class="act glass" id="btn-toy" type="button"><svg viewBox="0 0 24 24" fill="#8c6239"><path d="M19.5 4.5c-1.8-1-4.3-.4-6.4 1.3l-1.4 1.2C9.1 9.2 6.8 12 5 15.8l-1.5 3.3 1.7.8 1.5-3.2c1.4-2.8 3.2-5 5.2-6.8.9 1.3 2.5 2.1 4.1 1.8 2-.4 3.5-2.2 3.8-4.2.2-1.2-.1-2.4-.3-3z"/></svg><span>逗牠玩</span></button>
 <button class="act glass" id="btn-roam" type="button"><svg viewBox="0 0 24 24" fill="#8c6239"><use href="#i-paw"/></svg><span>漫步</span></button>
 </div>
-<div id="moment-overlay" class="fc">
-<video id="moment-video" playsinline preload="none"></video>
-<div id="moment-caption">✨ 特別時刻</div>
-<button id="btn-skip-moment" type="button">跳過 ✕</button>
-</div>
 <div id="install-modal" class="fc">
 <div class="mc">
-<h3><span>📲 安裝「鹿角小屋」</span><span style="font-size:11px;color:#8c6e54">v2.2.0</span></h3>
+<h3><span>📲 安裝「鹿角小屋」</span><span style="font-size:11px;color:#8c6e54">v2.3.0</span></h3>
 <div id="diag-info" class="db">正在檢查離線與媒體狀態...</div>
 <div style="font-size:12px;color:#5a4230"><b>Brave / Chrome 安裝：</b><br>點瀏覽器選單 <b>⋮</b> →「<b>安裝應用程式</b>」即可全螢幕離線啟動；更新後若畫面異常請點下方清快取。</div>
 <div class="ma"><button id="btn-force-refresh" class="mb s" type="button">🔄 清快取更新</button><button id="btn-close-modal" class="mb p" type="button">知道了</button></div>
@@ -117,8 +109,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 (()=>{
 const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const CFG={
-VER:'2.2.0',SAVE_KEY:'antler_house_pet_v2',LEGACY_KEY:'doll_house_pet_v1',
-TOL:22,RUN_TOL:24,MAX_FX:120,COOLDOWN:90000,
+VER:'2.3.0',SAVE_KEY:'antler_house_pet_v2',LEGACY_KEY:'doll_house_pet_v1',
+TOL:22,RUN_TOL:24,MAX_FX:120,
 BG:['./bg.webp','./bg.png','./bg.jpg','./1797163576685.png'],
 PETS:['./dog_sheet.webp','./dog_sheet.png','./cat_sheet.webp','./cat_sheet.png','./1797164321685.png'],
 RUN_DOG:['./dog_run_sheet.webp','./dog_run_sheet.png','./dog_run_sheet.jpg'],
@@ -131,10 +123,6 @@ PROPS:[
 AUDIO:{
 bgm:['./bgm.mp3','./audio/bgm.mp3'],bark:['./bark.mp3','./audio/bark.mp3'],
 eat:['./eat.mp3','./audio/eat.mp3'],splash:['./splash.mp3','./audio/splash.mp3']
-},
-MOMENTS:{
-happy_laugh:{src:'./moments/happy_laugh.mp4',label:'✨ 特別時刻：開心大笑'},
-full_belly:{src:'./moments/full_belly.mp4',label:'✨ 特別時刻：吃飽好滿足'}
 }
 };
 const btnInstall=$('btn-install'),installModal=$('install-modal'),diagInfo=$('diag-info');
@@ -251,7 +239,6 @@ break;
 }catch{}
 }
 }
-for(const[id,info]of Object.entries(CFG.MOMENTS))if(await checkUrlOk(info.src))availableMoments.add(id);
 }
 function unlockAudio(){
 if(!audioCtx){
@@ -289,6 +276,25 @@ o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+dur+.01);
 const playPop=()=>playTone({f0:420,f1:680,dur:.07,peak:.08});
 const playMeow=()=>{if(!playRealSfx('bark',.68))playTone({type:'triangle',f0:520,f1:780,f2:410,tMid:.12,dur:.35,peak:.18,atk:.05});};
 const playEat=w=>{if(w||!playRealSfx('eat',.65))playTone({type:w?'sine':'square',f0:w?340:190,f1:w?620:110,dur:.12,peak:.1});};
+function playKiss(){
+if(isMuted)return;unlockAudio();if(!audioCtx)return;
+playTone({type:'sine',f0:520,f1:880,f2:740,tMid:.09,dur:.24,peak:.11,atk:.015});
+setTimeout(()=>playTone({type:'triangle',f0:660,f1:990,dur:.18,peak:.065,atk:.01}),55);
+}
+function playPat(n=1){
+if(isMuted)return;unlockAudio();if(!audioCtx)return;
+const t=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();
+const base=138+(n-1)*10;
+o.type='sine';o.frequency.setValueAtTime(base,t);o.frequency.exponentialRampToValueAtTime(56,t+.13);
+g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.19,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+.14);
+o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+.15);
+if(splashBuf){
+const s=audioCtx.createBufferSource(),f=audioCtx.createBiquadFilter(),ng=audioCtx.createGain();
+f.type='lowpass';f.frequency.setValueAtTime(460,t);
+ng.gain.setValueAtTime(.09,t);ng.gain.exponentialRampToValueAtTime(.001,t+.085);
+s.buffer=splashBuf;s.connect(f);f.connect(ng);ng.connect(audioCtx.destination);s.start(t);s.stop(t+.09);
+}
+}
 function playPurr(){
 if(isMuted)return;unlockAudio();if(!audioCtx)return;
 const t=audioCtx.currentTime;if(t-lastPurrT<.28)return;lastPurrT=t;vibrate(10);
@@ -323,29 +329,88 @@ if(d[i]>220&&d[i+1]>220&&d[i+2]>220){r+=d[i];g+=d[i+1];b+=d[i+2];n++;}
 }
 return n>=3?[Math.round(r/n),Math.round(g/n),Math.round(b/n)]:null;
 }
+let _visBuf=null,_chkBuf=null,_qBuf=null;
+function ensureScanBufs(sz){
+if(!_visBuf||_visBuf.length<sz){_visBuf=new Uint8Array(sz);_chkBuf=new Uint8Array(sz);_qBuf=new Int32Array(sz);}
+else{_visBuf.fill(0,0,sz);_chkBuf.fill(0,0,sz);}
+}
+function scanBbox(d,cw,ch){
+const step=6;
+let minX=cw,minY=ch,maxX=-1,maxY=-1;
+for(let y=0;y<ch;y+=step){
+const r=y*cw;
+for(let x=0;x<cw;x+=step){
+if(d[(r+x)*4+3]>30){
+if(x<minX)minX=x;if(x>maxX)maxX=x;
+if(y<minY)minY=y;if(y>maxY)maxY=y;
+}
+}
+}
+if(maxX<0){
+for(let y=0;y<ch;y++){
+const r=y*cw;
+for(let x=0;x<cw;x++)if(d[(r+x)*4+3]>30){
+if(x<minX)minX=x;if(x>maxX)maxX=x;
+if(y<minY)minY=y;if(y>maxY)maxY=y;
+}
+}
+}else{
+const pad=step*2;
+const yTop=Math.max(0,minY-pad);
+topL:for(let y=yTop;y<minY;y++){
+const r=y*cw;
+for(let x=0;x<cw;x++)if(d[(r+x)*4+3]>30){minY=y;break topL;}
+}
+const yBot=Math.min(ch-1,maxY+pad);
+botL:for(let y=yBot;y>maxY;y--){
+const r=y*cw;
+for(let x=0;x<cw;x++)if(d[(r+x)*4+3]>30){maxY=y;break botL;}
+}
+const xLeft=Math.max(0,minX-pad);
+leftL:for(let x=xLeft;x<minX;x++){
+for(let y=minY;y<=maxY;y++)if(d[(y*cw+x)*4+3]>30){minX=x;break leftL;}
+}
+const xRight=Math.min(cw-1,maxX+pad);
+rightL:for(let x=xRight;x>maxX;x--){
+for(let y=minY;y<=maxY;y++)if(d[(y*cw+x)*4+3]>30){maxX=x;break rightL;}
+}
+}
+if(maxX<=minX||maxY<=minY){minX=0;minY=0;maxX=cw;maxY=ch;}
+return{minX,minY,maxX,maxY,w:maxX-minX,h:maxY-minY,anchorX:(minX+maxX)/2,anchorY:maxY};
+}
 function processGridSheet(img,cols,rows,tol=CFG.TOL,maxSide=1024){
 const rw=img.naturalWidth||img.width,rh=img.naturalHeight||img.height;
-const sc=Math.max(rw,rh)>maxSide?maxSide/Math.max(rw,rh):1,sw=Math.round(rw*sc),sh=Math.round(rh*sc);
-const base=document.createElement('canvas');base.width=sw;base.height=sh;
-base.getContext('2d').drawImage(img,0,0,sw,sh);
+const sc=maxSide>0&&Math.max(rw,rh)>maxSide?maxSide/Math.max(rw,rh):1;
+const sw=Math.round(rw*sc),sh=Math.round(rh*sc);
 const frames=[];
 for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+const sx0=col*rw/cols,sy0=row*rh/rows,scw=rw/cols,sch=rh/rows;
 const x0=Math.round(col*sw/cols),x1=Math.round((col+1)*sw/cols),y0=Math.round(row*sh/rows),y1=Math.round((row+1)*sh/rows);
 const cw=x1-x0,ch=y1-y0,off=document.createElement('canvas');off.width=cw;off.height=ch;
-const octx=off.getContext('2d');octx.drawImage(base,x0,y0,cw,ch,0,0,cw,ch);
+const octx=off.getContext('2d',{willReadFrequently:true});
+octx.drawImage(img,sx0,sy0,scw,sch,0,0,cw,ch);
 const imgData=octx.getImageData(0,0,cw,ch),d=imgData.data;
-let ac=0;for(let i=3;i<d.length;i+=16)if(d[i]<240)ac++;
-if(ac<=(d.length/16)*.12){
+let ac=0,samp=0;
+for(let y=0;y<ch;y+=8){
+const r=y*cw;
+for(let x=0;x<cw;x+=8){samp++;if(d[(r+x)*4+3]<240)ac++;}
+}
+if(ac<=samp*.10){
 const bg=detectBgColor(d,cw,ch);
 if(bg){
-const[bR,bG,bB]=bg,md=tol*1.732,vis=new Uint8Array(cw*ch),chk=new Uint8Array(cw*ch),q=new Int32Array(cw*ch);
+const[bR,bG,bB]=bg,md=tol*1.732,sz=cw*ch;
+ensureScanBufs(sz);
+const vis=_visBuf,chk=_chkBuf,q=_qBuf;
 const isBg=(i,lsq)=>{const dr=bR-d[i],dg=bG-d[i+1],db=bB-d[i+2];return dr*dr+dg*dg+db*db<=lsq;};
 const flood=(seeds,lim,mk)=>{
 const lsq=lim*lim;let h=0,t=0;
-for(const p of seeds)if(!vis[p]&&!mk[p]&&isBg(p*4,lsq)){mk[p]=1;q[t++]=p;}
+for(let s=0;s<seeds.length;s++){const p=seeds[s];if(!vis[p]&&!mk[p]&&isBg(p*4,lsq)){mk[p]=1;q[t++]=p;}}
 while(h<t){
-const p=q[h++],x=p%cw,y=(p/cw)|0,nb=[x+1<cw?p+1:-1,x>0?p-1:-1,y+1<ch?p+cw:-1,y>0?p-cw:-1];
-for(let j=0;j<4;j++){const np=nb[j];if(np>=0&&!vis[np]&&!mk[np]&&isBg(np*4,lsq)){mk[np]=1;q[t++]=np;}}
+const p=q[h++],x=p%cw,y=(p/cw)|0;
+if(x+1<cw){const np=p+1;if(!vis[np]&&!mk[np]&&isBg(np*4,lsq)){mk[np]=1;q[t++]=np;}}
+if(x>0){const np=p-1;if(!vis[np]&&!mk[np]&&isBg(np*4,lsq)){mk[np]=1;q[t++]=np;}}
+if(y+1<ch){const np=p+cw;if(!vis[np]&&!mk[np]&&isBg(np*4,lsq)){mk[np]=1;q[t++]=np;}}
+if(y>0){const np=p-cw;if(!vis[np]&&!mk[np]&&isBg(np*4,lsq)){mk[np]=1;q[t++]=np;}}
 }
 return t;
 };
@@ -355,9 +420,11 @@ for(let x=0;x<cw;x++)seeds.push(m*cw+x,(ch-1-m)*cw+x);
 for(let y=0;y<ch;y++)seeds.push(y*cw+m,y*cw+(cw-1-m));
 }
 const oc=flood(seeds,md,vis);for(let k=0;k<oc;k++)d[q[k]*4+3]=0;
+const holeLim=md*.76,singleSeed=[0];
 for(let y=2;y<ch-2;y++)for(let x=2;x<cw-2;x++){
 const p=y*cw+x;if(vis[p]||chk[p])continue;
-const cnt=flood([p],md*.76,chk);
+singleSeed[0]=p;
+const cnt=flood(singleSeed,holeLim,chk);
 if(cnt>24)for(let k=0;k<cnt;k++){const hp=q[k];vis[hp]=1;d[hp*4+3]=0;}
 }
 for(let y=1;y<ch-1;y++)for(let x=1;x<cw-1;x++){
@@ -373,24 +440,19 @@ d[i+3]=Math.min(d[i+3],165);
 octx.putImageData(imgData,0,0);
 }
 }
-let minX=cw,minY=ch,maxX=0,maxY=0;
-for(let y=0;y<ch;y++)for(let x=0;x<cw;x++)if(d[(y*cw+x)*4+3]>30){
-if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;
-}
-if(maxX<=minX||maxY<=minY){minX=0;minY=0;maxX=cw;maxY=ch;}
-frames.push({canvas:off,bbox:{minX,minY,maxX,maxY,w:maxX-minX,h:maxY-minY,anchorX:(minX+maxX)/2,anchorY:maxY}});
+frames.push({canvas:off,bbox:scanBbox(d,cw,ch)});
 }
 return frames;
 }
 function getOrProcessSheet(idx){
 if(framesCache.has(idx))return framesCache.get(idx);
-const f=processGridSheet(allSheets[idx].img,2,2,CFG.TOL,1024);
+const sh=allSheets[idx],f=processGridSheet(sh.img,2,2,CFG.TOL,1024);
+sh.img?.close?.();sh.img=null;
 framesCache.set(idx,f);return f;
 }
 const stats={hunger:80,thirst:80,clean:85,mood:90};
 const progress={petStreaks:0,feedCount:0,bathCount:0,affection:0,lastMomentTs:0};
-const availableMoments=new Set();
-let momentActive=false,pendingMomentId=null;
+let momentActive=false;
 (()=>{
 try{
 const raw=localStorage.getItem(CFG.SAVE_KEY)||localStorage.getItem(CFG.LEGACY_KEY);if(!raw)return;
@@ -403,49 +465,355 @@ if(s.progress)Object.assign(progress,s.progress);
 }catch{}
 })();
 const saveStats=()=>{try{localStorage.setItem(CFG.SAVE_KEY,JSON.stringify({...stats,progress,ts:Date.now()}));}catch{}};
-const momentOverlay=$('moment-overlay'),momentVideo=$('moment-video'),momentCaption=$('moment-caption'),btnMoment=$('btn-moment');
-function closeMoment(){
-if(!momentActive)return;
-momentActive=false;momentOverlay.classList.remove('active');
-momentVideo.pause();momentVideo.removeAttribute('src');momentVideo.load();
-if(bgmEl&&!isMuted)bgmEl.volume=0.25;
+const btnMoment=$('btn-moment');
+const CUDDLE_DUR=5.30,PAT_TIMES=[2.45,3.00,3.55];
+const cuddle={
+active:false,t:0,startX:.5,startY:.76,
+kissDone:false,patCount:0,landDone:false,
+patRecoil:0,patRecoilV:0
+};
+const lerp=(a,b,t)=>a+(b-a)*t;
+const seg=(t,a,b)=>clamp((t-a)/(b-a),0,1);
+const eOut=x=>1-Math.pow(1-x,3);
+const eIO=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const eSine=x=>.5-.5*Math.cos(Math.PI*x);
+function startCuddle(){
+if(cuddle.active||spriteFrames.length<4)return;
+bowl=null;pokeVisual=null;
+if(mode!=='normal')setMode('normal');
+rinseState.active=rinseState.manual=false;bubbles.length=0;wand.active=false;
+resetPtr();
+pet.vx=pet.vy=pet.speed=0;pet.isMoving=false;pet.moveBlend=0;pet.moveTilt=0;
+pet.jumpY=pet.jumpVy=0;pet.pendingJump=false;pet.shakeTimer=0;
+pet.tx=pet.x;pet.ty=pet.y;pet.facing=-1;pet.state='idle';pet.stateTimer=0;
+cuddle.active=true;cuddle.t=0;cuddle.startX=pet.x;cuddle.startY=pet.y;
+cuddle.kissDone=false;cuddle.patCount=0;cuddle.landDone=false;
+cuddle.patRecoil=0;cuddle.patRecoilV=0;
+momentActive=true;
+btnMoment.classList.remove('ready');btnMoment.classList.add('playing');
+vibrate(12);
+}
+function finishCuddle(interrupted=false){
+if(!cuddle.active&&!momentActive)return;
+cuddle.active=false;momentActive=false;
+btnMoment.classList.remove('playing');
+resetPtr();
+pet.x=cuddle.startX;pet.y=cuddle.startY;pet.tx=cuddle.startX;pet.ty=cuddle.startY;
+pet.vx=pet.vy=pet.speed=0;pet.isMoving=false;pet.moveBlend=0;pet.moveTilt=0;
+if(!interrupted){
+setState('purr',1.35);
+stats.mood=Math.min(100,stats.mood+8);
+progress.affection+=3;progress.lastMomentTs=Date.now();
+saveStats();syncHud();
+}else{
+setState('idle',0);saveStats();
+}
 lastT=performance.now();
 }
-momentVideo.addEventListener('ended',closeMoment);
-momentVideo.addEventListener('error',closeMoment);
-$('btn-skip-moment').addEventListener('click',closeMoment);
-function triggerMoment(id,force=false){
-const info=CFG.MOMENTS[id];if(!info||momentActive)return;
-const now=Date.now();if(!force&&now-progress.lastMomentTs<CFG.COOLDOWN)return;
-progress.lastMomentTs=now;pendingMomentId=null;btnMoment.classList.remove('ready');
-vibrate([15,40,25]);saveStats();
-if(availableMoments.has(id)){
-momentActive=true;momentCaption.textContent=info.label;
-if(bgmEl)bgmEl.volume=0.06;
-momentVideo.muted=isMuted;momentVideo.src=info.src;
-momentOverlay.classList.add('active');
-momentVideo.play().catch(()=>closeMoment());
-}else{
-setState('purr',1.6);triggerJump(-320);playMeow();
-for(let i=0;i<6;i++)spawnHeart(pet.x*W+(Math.random()-.5)*70,pet.y*H-45-Math.random()*40);
+function computeCuddlePose(t){
+const startPx=cuddle.startX*W,startPy=cuddle.startY*H;
+const dpStart=getDepth(cuddle.startY);
+const usePurr=cuddle.kissDone;
+const m=getFrameMetrics(cuddle.startY,!usePurr);
+if(!m)return null;
+const{drawW,drawH}=m;
+const headR=clamp(Math.min(W*.096,H*.055),27,42);
+const minTop=Math.max(118,H*.185);
+const minHoldY=minTop+drawH*.76+headR*2.48;
+const holdX=W*.50;
+const holdY=clamp(H*.615,minHoldY,H*.685);
+const fadeIn=eOut(seg(t,0,.42));
+const fadeOut=1-eIO(seg(t,4.80,CUDDLE_DUR));
+const alpha=fadeIn*fadeOut;
+const liftUp=eOut(seg(t,.38,1.10));
+const liftDown=1-eIO(seg(t,4.05,4.72));
+const lift=t<4.05?liftUp:liftDown;
+const liftElastic=Math.sin(seg(t,.38,1.10)*Math.PI)*7.5;
+let bend=0;
+if(t<.45)bend=lerp(.35,1,eIO(seg(t,0,.45)));
+else if(t<1.10)bend=1-eIO(seg(t,.45,1.10));
+else if(t>=4.05&&t<4.72)bend=lerp(0,.85,eIO(seg(t,4.05,4.72)));
+else if(t>=4.72)bend=lerp(.85,.15,eIO(seg(t,4.72,CUDDLE_DUR)));
+let kissAmt=0;
+if(t>=1.10&&t<1.52)kissAmt=eIO(seg(t,1.10,1.52));
+else if(t>=1.52&&t<1.72)kissAmt=1;
+else if(t>=1.72&&t<2.10)kissAmt=1-eIO(seg(t,1.72,2.10));
+let patStage=0;
+if(t>=2.10&&t<2.38)patStage=eIO(seg(t,2.10,2.38));
+else if(t>=2.38&&t<3.74)patStage=1;
+else if(t>=3.74&&t<4.05)patStage=1-eIO(seg(t,3.74,4.05));
+const rec=cuddle.patRecoil;
+const sway=Math.sin(t*2.7)*2.4*lift;
+const dogX=lerp(startPx,holdX,lift)-patStage*Math.min(W*.045,drawW*.11)-rec*4.5;
+const dogY=lerp(startPy,holdY,lift)-liftElastic+sway+rec*3.5;
+const dogRot=kissAmt*.055-patStage*.145-rec*.075;
+const cosR=Math.cos(dogRot),sinR=Math.sin(dogRot);
+const nLx=-drawW*(usePurr?.306:.340),nLy=-drawH*(usePurr?.615:.490);
+const noseX=dogX+nLx*cosR-nLy*sinR,noseY=dogY+nLx*sinR+nLy*cosR;
+const bLx=drawW*.30,bLy=-drawH*.34;
+const buttX=dogX+bLx*cosR-bLy*sinR,buttY=dogY+bLx*sinR+bLy*cosR;
+const pCx=clamp(lerp(startPx,holdX+drawW*.04,lift)+patStage*drawW*.06,W*.28,W*.72);
+let shY=lerp(holdY-drawH*.76,startPy-drawH*.80,bend*.62)-(1-alpha)*14;
+shY=Math.max(shY,minTop+headR*2.44);
+const shW=headR*1.62;
+const baseHeadX=pCx,baseHeadY=shY-headR*1.44;
+const kissHeadX=noseX+headR*.62,kissHeadY=noseY-headR*.58;
+const headX=lerp(baseHeadX,kissHeadX,kissAmt);
+const headY=Math.max(minTop+headR,lerp(baseHeadY,kissHeadY,kissAmt)+bend*headR*.26);
+const headTilt=-kissAmt*.34+bend*.08-patStage*.08;
+// Left arm (cradling arm in front of dog chest/belly)
+const reachA=eIO(seg(t,.06,.44));
+const releaseE=eIO(seg(t,4.76,CUDDLE_DUR));
+const lShX=pCx-shW,lShY=shY+headR*.15;
+const lHoldX=dogX-drawW*(.10-.07*patStage),lHoldY=dogY-drawH*(.23+.03*patStage);
+const lHandX=lerp(lerp(dogX-drawW*.66,lHoldX,reachA),dogX-drawW*.62,releaseE);
+const lHandY=lerp(lerp(dogY-drawH*.55,lHoldY,reachA),dogY-drawH*.50,releaseE);
+const lElX=Math.max(18,Math.min(lShX,lHandX)-headR*(.48-.12*patStage));
+const lElY=(lShY+lHandY)*.53+headR*.28;
+const lHandAng=lerp(.25,-.18,lift)+patStage*.12;
+// Right arm (support -> 3 butt pats)
+const rShX=pCx+shW,rShY=shY+headR*.15;
+const rCupX=dogX+drawW*.27,rCupY=dogY-drawH*.26;
+let rHandX=lerp(lerp(dogX+drawW*.66,rCupX,reachA),dogX+drawW*.62,releaseE);
+let rHandY=lerp(lerp(dogY-drawH*.55,rCupY,reachA),dogY-drawH*.50,releaseE);
+let rHandAng=lerp(-.25,.20,lift),rHandMode='cup',patPress=0;
+if(patStage>.001){
+let patLift=0;
+for(let i=0;i<PAT_TIMES.length;i++){
+const dtP=t-PAT_TIMES[i];
+if(dtP>=-.27&&dtP<.28){
+if(dtP<-.08)patLift=eSine((dtP+.27)/.19);
+else if(dtP<0){const u=(dtP+.08)/.08;patLift=1-u*u;}
+else if(dtP<.10){patPress=Math.sin((dtP/.10)*Math.PI);patLift=-.08*patPress;}
+else{patLift=i<2?eSine((dtP-.10)/.18)*.42:(1-eSine((dtP-.10)/.18))*0;}
+break;
 }
+}
+const pApexX=Math.min(W-28,buttX+headR*1.28),pApexY=Math.max(minTop+headR,buttY-headR*1.12);
+const pHitX=buttX+headR*.10-patPress*5,pHitY=buttY-headR*.06+patPress*4;
+const pTargetX=lerp(pHitX,pApexX,Math.max(0,patLift));
+const pTargetY=lerp(pHitY,pApexY,Math.max(0,patLift));
+rHandX=lerp(rCupX,pTargetX,patStage);
+rHandY=lerp(rCupY,pTargetY,patStage);
+rHandAng=lerp(.20,lerp(.32,-.44,Math.max(0,patLift)),patStage);
+if(patStage>.32)rHandMode='pat';
+}
+const rElX=Math.min(W-18,Math.max(rShX,rHandX)+headR*(.46+.16*patStage));
+const rElY=(rShY+rHandY)*.52+headR*(.24-.22*patStage);
+const shadowSc=lerp(1,.36,lift),shadowAlpha=lerp(.30,.09,lift);
+const liftSy=1+Math.sin(seg(t,.38,1.10)*Math.PI)*.055,liftSx=1/Math.sqrt(liftSy);
+return{
+m,dp:dpStart,alpha,headR,pCx,shY,shW,headX,headY,headTilt,
+lShX,lShY,lElX,lElY,lHandX,lHandY,lHandAng,
+rShX,rShY,rElX,rElY,rHandX,rHandY,rHandAng,rHandMode,patPress,
+noseX,noseY,buttX,buttY,
+petOverride:{x:dogX,y:dogY,rot:dogRot,sx:liftSx,sy:liftSy,shadowX:startPx,shadowY:startPy-3*dpStart,shadowSc,shadowAlpha}
+};
+}
+function updateCuddle(dt){
+try{
+cuddle.t+=dt;
+if(pet.facingVisual!==pet.facing){
+const df=pet.facing-pet.facingVisual,fs=Math.sign(df)*14.8*dt;
+pet.facingVisual=Math.abs(fs)>=Math.abs(df)?pet.facing:pet.facingVisual+fs;
+}
+cuddle.patRecoilV+=(-cuddle.patRecoil*190-cuddle.patRecoilV*14)*dt;
+cuddle.patRecoil+=cuddle.patRecoilV*dt;
+const pose=computeCuddlePose(cuddle.t);
+if(!pose){finishCuddle(true);return;}
+// Stage B kiss contact trigger at t = 1.52s
+if(!cuddle.kissDone&&cuddle.t>=1.52){
+cuddle.kissDone=true;
+pet.state='purr';
+triggerJelly(1.18,.84);
+playKiss();vibrate([14,30,18]);
+spawnGlowRipple(pose.noseX,pose.noseY,42*pose.dp,'255,204,222',2.8,.62);
+for(let i=0;i<5;i++)spawnHeart(pose.noseX+(Math.random()-.5)*26,pose.noseY-6-Math.random()*14);
+}
+// Stage C precise 3 butt pats at 2.45s, 3.00s, 3.55s
+while(cuddle.patCount<PAT_TIMES.length&&cuddle.t>=PAT_TIMES[cuddle.patCount]){
+cuddle.patCount++;
+triggerJelly(.88,1.14);
+cuddle.patRecoil=1;cuddle.patRecoilV=0;
+playPat(cuddle.patCount);
+if(cuddle.patCount===3)playPurr();
+vibrate(16);
+spawnGlowRipple(pose.buttX,pose.buttY,38*pose.dp,'255,222,232',2.5,.52);
+for(let i=0;i<2+(cuddle.patCount===3?1:0);i++)spawnHeart(pose.buttX+(Math.random()-.5)*22,pose.buttY-8);
+for(let i=0;i<5;i++){
+const a=-Math.PI*(.15+Math.random()*.7),sp=35+Math.random()*55;
+pushFx({k:'dot',x:pose.buttX,y:pose.buttY,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-18,g:140,r:2.1+Math.random()*1.4,col:'rgba(255,244,228,.92)',life:.42,max:.42});
+}
+}
+// Stage D soft landing bounce at t = 4.72s
+if(!cuddle.landDone&&cuddle.t>=4.72){
+cuddle.landDone=true;
+triggerJelly(1.13,.88);
+}
+stepPetSpringAndFx(dt);
+if(cuddle.t>=CUDDLE_DUR)finishCuddle(false);
+}catch{finishCuddle(true);}
+}
+function ghostStyle(alpha,lw,drawPath,fillMul=1){
+if(alpha<=.01)return;
+ctx.save();
+ctx.lineCap='round';ctx.lineJoin='round';
+if(fillMul>0){
+ctx.beginPath();drawPath();
+ctx.fillStyle=`rgba(255,250,244,${(.06*alpha*fillMul).toFixed(4)})`;
+ctx.fill();
+}
+ctx.beginPath();drawPath();
+ctx.shadowColor=`rgba(255,232,202,${(.65*alpha).toFixed(3)})`;
+ctx.shadowBlur=13;
+ctx.strokeStyle=`rgba(255,248,240,${(.88*alpha).toFixed(3)})`;
+ctx.lineWidth=lw;
+ctx.stroke();
+ctx.shadowBlur=0;
+ctx.strokeStyle=`rgba(255,254,250,${(.48*alpha).toFixed(3)})`;
+ctx.lineWidth=lw*.42;
+ctx.stroke();
+ctx.restore();
+}
+function renderTransparentPersonBack(p){
+const{alpha,headR:r,pCx:cx,shY,shW,headX,headY,headTilt}=p;
+if(alpha<=.01)return;
+const lw=clamp(r*.068,2.1,3.0);
+const torsoBot=Math.min(H-58,shY+r*5.1);
+// Translucent torso + shoulders fading gently at bottom
+ctx.save();
+ctx.lineCap='round';ctx.lineJoin='round';
+const tFill=ctx.createLinearGradient(cx,shY,cx,torsoBot);
+tFill.addColorStop(0,`rgba(255,250,244,${(.065*alpha).toFixed(4)})`);
+tFill.addColorStop(.72,`rgba(255,250,244,${(.04*alpha).toFixed(4)})`);
+tFill.addColorStop(1,'rgba(255,250,244,0)');
+const tStroke=ctx.createLinearGradient(cx,shY,cx,torsoBot);
+tStroke.addColorStop(0,`rgba(255,248,240,${(.88*alpha).toFixed(3)})`);
+tStroke.addColorStop(.76,`rgba(255,248,240,${(.62*alpha).toFixed(3)})`);
+tStroke.addColorStop(1,'rgba(255,248,240,0)');
+const nw=r*.35;
+ctx.beginPath();
+ctx.moveTo(cx-shW*1.02,torsoBot);
+ctx.bezierCurveTo(cx-shW*1.12,shY+r*2.4,cx-shW*1.15,shY+r*.62,cx-shW*.98,shY+r*.12);
+ctx.quadraticCurveTo(cx-shW*.65,shY-r*.12,cx-nw,shY-r*.18);
+ctx.quadraticCurveTo(cx,shY-r*.05,cx+nw,shY-r*.18);
+ctx.quadraticCurveTo(cx+shW*.65,shY-r*.12,cx+shW*.98,shY+r*.12);
+ctx.bezierCurveTo(cx+shW*1.15,shY+r*.62,cx+shW*1.12,shY+r*2.4,cx+shW*1.02,torsoBot);
+ctx.fillStyle=tFill;ctx.fill();
+ctx.shadowColor=`rgba(255,232,202,${(.62*alpha).toFixed(3)})`;ctx.shadowBlur=13;
+ctx.strokeStyle=tStroke;ctx.lineWidth=lw;ctx.stroke();
+ctx.restore();
+// Slender neck contours connecting shoulders to head
+ghostStyle(alpha,lw*.9,()=>{
+const c=Math.cos(headTilt),s=Math.sin(headTilt);
+const hBotL_x=headX-nw*.82*c-r*.86*s,hBotL_y=headY-nw*.82*s+r*.86*c;
+const hBotR_x=headX+nw*.82*c-r*.86*s,hBotR_y=headY+nw*.82*s+r*.86*c;
+ctx.moveTo(cx-nw,shY-r*.16);
+ctx.quadraticCurveTo((cx-nw+hBotL_x)*.5,shY-r*.48,hBotL_x,hBotL_y);
+ctx.moveTo(cx+nw,shY-r*.16);
+ctx.quadraticCurveTo((cx+nw+hBotR_x)*.5,shY-r*.48,hBotR_x,hBotR_y);
+},0);
+// Smooth contour-only head (strictly no facial features, no solid fill)
+ctx.save();
+ctx.translate(headX,headY);ctx.rotate(headTilt);
+ghostStyle(alpha,lw,()=>{
+ctx.moveTo(0,-r*1.05);
+ctx.bezierCurveTo(r*.86,-r*1.05,r*.98,-r*.32,r*.88,r*.28);
+ctx.bezierCurveTo(r*.78,r*.78,r*.36,r*1.06,0,r*1.06);
+ctx.bezierCurveTo(-r*.36,r*1.06,-r*.78,r*.78,-r*.88,r*.28);
+ctx.bezierCurveTo(-r*.98,-r*.32,-r*.86,-r*1.05,0,-r*1.05);
+ctx.closePath();
+},1);
+ctx.restore();
+}
+function drawGhostArm(shX,shY,elX,elY,haX,haY,w0,w1,handAng,handMode,alpha,lw,patPress=0){
+const N=10,topPts=[],botPts=[];
+for(let i=0;i<=N;i++){
+const u=i/N,iu=1-u;
+const px=iu*iu*shX+2*iu*u*elX+u*u*haX;
+const py=iu*iu*shY+2*iu*u*elY+u*u*haY;
+const tx=2*iu*(elX-shX)+2*u*(haX-elX);
+const ty=2*iu*(elY-shY)+2*u*(haY-elY);
+const tl=Math.hypot(tx,ty)||1,nx=-ty/tl,ny=tx/tl;
+const w=lerp(w0,w1,u);
+topPts.push([px+nx*w,py+ny*w]);
+botPts.push([px-nx*w,py-ny*w]);
+}
+// Tubular curved translucent arm contour
+ghostStyle(alpha,lw,()=>{
+ctx.moveTo(topPts[0][0],topPts[0][1]);
+for(let i=1;i<=N;i++)ctx.lineTo(topPts[i][0],topPts[i][1]);
+ctx.lineTo(botPts[N][0],botPts[N][1]);
+for(let i=N-1;i>=0;i--)ctx.lineTo(botPts[i][0],botPts[i][1]);
+},.95);
+// Cupped or patting palm contour at hand end
+ctx.save();
+ctx.translate(haX,haY);ctx.rotate(handAng);
+const hs=w1*1.45;
+if(handMode==='pat'){
+const sq=1-patPress*.16;
+ctx.scale(1,sq);
+ghostStyle(alpha,lw*.92,()=>{
+ctx.moveTo(-hs*.45,-hs*.55);
+ctx.bezierCurveTo(-hs*1.05,-hs*.72,-hs*1.38,-hs*.18,-hs*1.12,hs*.28);
+ctx.bezierCurveTo(-hs*.82,hs*.84,hs*.28,hs*.92,hs*.82,hs*.52);
+ctx.bezierCurveTo(hs*1.15,hs*.24,hs*1.05,-hs*.32,hs*.58,-hs*.52);
+ctx.quadraticCurveTo(hs*.05,-hs*.72,-hs*.45,-hs*.55);
+ctx.closePath();
+},1.05);
+// Delicate translucent finger contour hints
+ghostStyle(alpha*.75,lw*.58,()=>{
+ctx.moveTo(-hs*.85,-hs*.12);ctx.quadraticCurveTo(-hs*.42,-hs*.18,-hs*.12,-.04*hs);
+ctx.moveTo(-hs*.72,hs*.22);ctx.quadraticCurveTo(-hs*.30,hs*.16,hs*.02,hs*.26);
+},0);
+}else{
+ghostStyle(alpha,lw*.92,()=>{
+ctx.moveTo(-hs*.55,-hs*.48);
+ctx.bezierCurveTo(-hs*.15,-hs*.82,hs*.78,-hs*.65,hs*.96,-hs*.10);
+ctx.bezierCurveTo(hs*1.08,hs*.34,hs*.62,hs*.78,hs*.04,hs*.74);
+ctx.bezierCurveTo(-hs*.52,hs*.70,-hs*.88,hs*.25,-hs*.55,-hs*.48);
+ctx.closePath();
+},1);
+ghostStyle(alpha*.65,lw*.55,()=>{
+ctx.moveTo(hs*.18,-hs*.34);ctx.quadraticCurveTo(hs*.55,-hs*.24,hs*.72,-.04*hs);
+ctx.moveTo(hs*.14,hs*.05);ctx.quadraticCurveTo(hs*.50,hs*.12,hs*.66,hs*.30);
+},0);
+}
+ctx.restore();
+}
+function renderTransparentPersonFront(p){
+const{alpha,headR:r,lShX,lShY,lElX,lElY,lHandX,lHandY,lHandAng,rShX,rShY,rElX,rElY,rHandX,rHandY,rHandAng,rHandMode,patPress}=p;
+if(alpha<=.01)return;
+const lw=clamp(r*.068,2.1,3.0);
+drawGhostArm(lShX,lShY,lElX,lElY,lHandX,lHandY,r*.38,r*.24,lHandAng,'cup',alpha,lw,0);
+drawGhostArm(rShX,rShY,rElX,rElY,rHandX,rHandY,r*.38,r*.24,rHandAng,rHandMode,alpha,lw,patPress);
+}
+function renderCuddleScene(){
+try{
+const pose=computeCuddlePose(cuddle.t);
+if(!pose)return;
+// Z-order: 1. Back (head/shoulders/torso) -> 2. Middle (plush dog) -> 3. Front (curved arms & hands)
+renderTransparentPersonBack(pose);
+renderPet(pose.m,pose.petOverride);
+renderTransparentPersonFront(pose);
+}catch{finishCuddle(true);}
 }
 function recordBehavior(type){
-let target=null;
-if(type==='pet'){progress.petStreaks++;progress.affection++;if(progress.petStreaks%5===0)target='happy_laugh';}
-else if(type==='feed'){progress.feedCount++;progress.affection+=2;if(progress.feedCount%2===0)target='full_belly';}
+let notify=false;
+if(type==='pet'){progress.petStreaks++;progress.affection++;if(progress.petStreaks%5===0)notify=true;}
+else if(type==='feed'){progress.feedCount++;progress.affection+=2;if(progress.feedCount%2===0)notify=true;}
 else if(type==='bath'){progress.bathCount++;progress.affection+=2;}
-if(target){
-if(Date.now()-progress.lastMomentTs>=CFG.COOLDOWN)triggerMoment(target);
-else if(availableMoments.has(target)){pendingMomentId=target;btnMoment.classList.add('ready');}
-}
+if(notify&&!cuddle.active)btnMoment.classList.add('ready');
 saveStats();
 }
 let lastT=performance.now();
 const pet={
-x:.5,y:.76,tx:.5,ty:.76,facing:-1,state:'idle',stateTimer:0,runPhase:0,
+x:.5,y:.76,tx:.5,ty:.76,vx:0,vy:0,speed:0,isMoving:false,
+facing:-1,facingVisual:-1,state:'idle',stateTimer:0,runPhase:0,
+moveBlend:0,moveTilt:0,
 scaleX:1,scaleY:1,velScaleX:0,velScaleY:0,jumpY:0,jumpVy:0,
-pendingJump:false,shakeTimer:0,roam:false,roamTimer:0
+pendingJump:false,shakeTimer:0,roam:false,roamTimer:0,
+idleClock:0,quirkType:0,quirkT:0,quirkDur:0,quirkNext:3.4
 };
 let mode='normal',bowl=null,pokeVisual=null;
 const wand={active:false,x:.5,y:.45},bubbles=[],effects=[];
@@ -456,6 +824,22 @@ const triggerJelly=(sx=1.22,sy=.78)=>{pet.scaleX=sx;pet.scaleY=sy;};
 const triggerJump=(vy=-340)=>{if(pet.jumpY===0){pet.jumpVy=vy;pet.scaleX=.86;pet.scaleY=1.18;}};
 const pushFx=it=>{if(effects.length>=CFG.MAX_FX)effects.shift();effects.push(it);};
 const spawnHeart=(px,py)=>pushFx({k:'heart',x:px+(Math.random()-.5)*42,y:py-24,vy:-48-Math.random()*28,life:1.15,max:1.15,sz:17+Math.random()*9});
+const spawnGlowRipple=(x,y,maxR=44,col='255,214,228',lw=2.6,dur=.58)=>pushFx({k:'glowRipple',x,y,r:6,maxR,col,lw,life:dur,max:dur});
+function spawnDust(px,py,dirX,dp,power=1){
+const n=power>.7?3:2;
+for(let i=0;i<n;i++){
+pushFx({
+k:'dust',
+x:px-dirX*(8+Math.random()*14)*dp+(Math.random()-.5)*14*dp,
+y:py-(2+Math.random()*5)*dp,
+vx:(-dirX*(22+Math.random()*26)+(Math.random()-.5)*16)*dp,
+vy:-(12+Math.random()*18)*dp,
+r:(3.2+Math.random()*2.8)*dp,
+maxR:(7.5+Math.random()*4.5)*dp,
+life:.42+Math.random()*.16,max:.58
+});
+}
+}
 const getDepth=ny=>.65+clamp((ny-.56)/.36,0,1)*.52;
 function spawnBubble(px,py){
 const dp=getDepth(pet.y);if(bubbles.length>75)bubbles.shift();
@@ -514,7 +898,7 @@ let ptrId=null,downX=0,downY=0,movedDist=0,hitOnDown=false,didPet=false;
 const resetPtr=()=>{ptrId=null;petVisual.active=false;rinseState.manual=false;};
 addEventListener('blur',resetPtr);
 document.addEventListener('visibilitychange',()=>{
-if(document.hidden){resetPtr();saveStats();bgmEl?.pause();}
+if(document.hidden){if(cuddle.active)finishCuddle(true);resetPtr();saveStats();bgmEl?.pause();}
 else{lastT=performance.now();if(bgmEl&&bgmStarted&&!isMuted)bgmEl.play().catch(()=>{});}
 });
 canvas.addEventListener('pointerdown',e=>{
@@ -527,7 +911,7 @@ if(rinseState.active){rinseState.manual=true;rinseState.x=px/W;rinseState.y=py/H
 if(mode==='toy'){wand.active=true;wand.x=px/W;wand.y=py/H;}
 });
 canvas.addEventListener('pointermove',e=>{
-if(e.pointerId!==ptrId)return;
+if(momentActive||e.pointerId!==ptrId)return;
 const r=canvas.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
 const dx=px-downX,dy=py-downY,step=Math.hypot(dx,dy);
 movedDist+=step;downX=px;downY=py;
@@ -549,7 +933,7 @@ stats.mood=Math.min(100,stats.mood+Math.min(.35,step*.015));
 canvas.addEventListener('pointerup',e=>{
 if(e.pointerId!==ptrId)return;
 resetPtr();
-if(rinseState.active)return;
+if(momentActive||rinseState.active)return;
 const r=canvas.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
 if(mode==='toy'){
 pet.stateTimer=0;pet.tx=clamp(px/W,.15,.85);pet.ty=clamp(Math.max(.62,py/H+.08),.60,.88);
@@ -583,23 +967,19 @@ if(b.id==='btn-mute'){
 isMuted=!isMuted;b.textContent=isMuted?'🔇':'🔊';
 if(bgmEl){if(isMuted)bgmEl.pause();else if(bgmStarted)bgmEl.play().catch(()=>{});}
 if(!isMuted){unlockAudio();playPop();}
-}else if(b.id==='btn-switch'&&allSheets.length>1){
+}else if(b.id==='btn-switch'&&!momentActive&&allSheets.length>1){
 unlockAudio();vibrate(12);
 sheetIdx=(sheetIdx+1)%allSheets.length;spriteFrames=getOrProcessSheet(sheetIdx);
 if(bowl)dockPetToBowl();triggerJelly(1.2,.8);playMeow();
 }
 });
 btnMoment.addEventListener('click',()=>{
-unlockAudio();playPop();vibrate(12);
-if(pendingMomentId&&availableMoments.has(pendingMomentId))triggerMoment(pendingMomentId,true);
-else if(availableMoments.size>0)triggerMoment([...availableMoments][0],true);
-else{
-bowl=null;setMode('normal');pet.tx=.5;pet.ty=.76;
-triggerJump(-330);setState('purr',1.2);playMeow();
-for(let i=0;i<4;i++)spawnHeart(pet.x*W,pet.y*H-40);
-}
+if(momentActive)return;
+unlockAudio();playPop();
+startCuddle();
 });
 $('hud-bottom').addEventListener('click',e=>{
+if(momentActive)return;
 const b=e.target.closest('.act');if(!b)return;
 unlockAudio();playPop();vibrate(8);
 if(b.id==='btn-feed'){setMode('normal');pet.stateTimer=0;bowl={type:'food',x:.20,y:.83,bites:4,sc:1,emptyT:0};dockPetToBowl();}
@@ -609,7 +989,7 @@ else if(b.id==='btn-toy'){setMode('toy');wand.x=.5;wand.y=.48;}
 else if(b.id==='btn-roam'){pet.roam=!pet.roam;b.classList.toggle('active',pet.roam);pet.roamTimer=.2;}
 });
 $('btn-rinse').addEventListener('click',e=>{
-if(rinseState.active)return;
+if(momentActive||rinseState.active)return;
 unlockAudio();playSplash(.24);vibrate(14);
 rinseState.active=true;rinseState.timer=0;rinseState.manual=false;
 rinseState.x=pet.x;rinseState.y=pet.y-.14;
@@ -624,7 +1004,7 @@ if(val!==r.last){r.last=val;r.v.textContent=val;r.b.style.width=val+'%';r.d?.cla
 }
 let eatT=0,saveT=0;
 function update(dt){
-if(momentActive)return;
+if(cuddle.active){updateCuddle(dt);return;}
 stats.hunger=Math.max(0,stats.hunger-dt*.025);
 stats.thirst=Math.max(0,stats.thirst-dt*.032);
 stats.clean=Math.max(0,stats.clean-dt*.018);
@@ -636,16 +1016,59 @@ pet.tx=.2+Math.random()*.6;pet.ty=.62+Math.random()*.24;pet.roamTimer=3.2+Math.r
 }
 if(pet.stateTimer>0&&(pet.stateTimer-=dt)<=0&&pet.state!=='run')pet.state='idle';
 if(pet.shakeTimer>0)pet.shakeTimer=Math.max(0,pet.shakeTimer-dt);
+pet.idleClock+=dt;
 const dx=pet.tx-pet.x,dy=pet.ty-pet.y,dist=Math.hypot(dx,dy);
 if(dist>.008){
-const sp=pet.pendingJump?.56:.36;
-pet.x+=(dx/dist)*Math.min(dist,sp*dt);pet.y+=(dy/dist)*Math.min(dist,sp*dt);
-if(Math.abs(dx)>.002)pet.facing=dx>0?1:-1;
-if(pet.stateTimer<=0){pet.state='run';pet.runPhase=(pet.runPhase+dt*(sp/.36)*8.5)%4;}
+if(!pet.isMoving){
+pet.isMoving=true;
+if(pet.jumpY===0)triggerJelly(1.09,.90);
+}
+const maxSp=pet.pendingJump?.58:.38,arriveR=.145;
+const desiredSp=dist<arriveR?maxSp*Math.max(.14,Math.pow(dist/arriveR,.68)):maxSp;
+const dvx=(dx/dist)*desiredSp,dvy=(dy/dist)*desiredSp;
+const curSp=Math.hypot(pet.vx,pet.vy),steer=desiredSp>=curSp?7.8:11.5;
+const sk=Math.min(1,dt*steer);
+pet.vx+=(dvx-pet.vx)*sk;pet.vy+=(dvy-pet.vy)*sk;
+const stepX=pet.vx*dt,stepY=pet.vy*dt,stepLen=Math.hypot(stepX,stepY);
+if(stepLen>=dist){pet.x=pet.tx;pet.y=pet.ty;}else{pet.x+=stepX;pet.y+=stepY;}
+pet.speed=Math.hypot(pet.vx,pet.vy);
+if(Math.abs(dx)>.005)pet.facing=dx>0?1:-1;
+const spRatio=clamp(pet.speed/.38,0,1.5);
+const prevStep=Math.floor(pet.runPhase*.5);
+if(pet.stateTimer<=0)pet.state='run';
+pet.runPhase=(pet.runPhase+dt*(3.6+spRatio*6.4))%4;
+if(Math.floor(pet.runPhase*.5)!==prevStep&&pet.speed>.085&&pet.jumpY===0){
+const dp=getDepth(pet.y);
+spawnDust(pet.x*W,pet.y*H-2*dp,pet.vx>=0?1:-1,dp,spRatio);
+}
+pet.moveBlend+=(Math.min(1.25,spRatio)-pet.moveBlend)*Math.min(1,dt*11);
+const tgtTilt=clamp(pet.vx*.25,-.11,.11)+Math.sin(pet.runPhase*Math.PI*.5)*.024*Math.min(1,spRatio);
+pet.moveTilt+=(tgtTilt-pet.moveTilt)*Math.min(1,dt*12);
 }else{
-if(pet.state==='run'&&pet.stateTimer<=0){pet.state='idle';pet.runPhase=0;}
+if(pet.isMoving){
+const landPow=clamp(pet.speed/.38,.2,1);
+pet.isMoving=false;pet.x=pet.tx;pet.y=pet.ty;pet.vx=0;pet.vy=0;pet.speed=0;
+if(pet.jumpY===0&&!pet.pendingJump)triggerJelly(1+.08*landPow,1-.075*landPow);
+}
+pet.moveBlend=Math.max(0,pet.moveBlend-dt*5.8);
+pet.moveTilt+=(0-pet.moveTilt)*Math.min(1,dt*11);
+if(pet.state==='run'&&pet.stateTimer<=0&&pet.moveBlend<=.08){pet.state='idle';pet.runPhase=0;}
 if(pet.pendingJump){pet.pendingJump=false;triggerJump(-350);playMeow();vibrate(15);stats.mood=Math.min(100,stats.mood+3);saveStats();}
 }
+if(pet.facingVisual!==pet.facing){
+const df=pet.facing-pet.facingVisual,fs=Math.sign(df)*14.8*dt;
+if(Math.abs(fs)>=Math.abs(df))pet.facingVisual=pet.facing;
+else pet.facingVisual+=fs;
+}
+if((pet.state==='idle'||pet.state==='purr')&&!pet.isMoving&&pet.jumpY===0){
+if(pet.quirkT>0)pet.quirkT=Math.max(0,pet.quirkT-dt);
+else if((pet.quirkNext-=dt)<=0){
+pet.quirkType=1+((Math.random()*3)|0);
+pet.quirkDur=pet.quirkType===3?.85:1.35;
+pet.quirkT=pet.quirkDur;
+pet.quirkNext=3.6+Math.random()*3.8;
+}
+}else if(pet.quirkT>0)pet.quirkT=Math.max(0,pet.quirkT-dt*3);
 if(pet.jumpY<0||pet.jumpVy!==0){
 pet.jumpY+=pet.jumpVy*dt;pet.jumpVy+=1100*dt;
 if(pet.jumpY>=0){pet.jumpY=pet.jumpVy=0;triggerJelly(1.18,.82);}
@@ -687,8 +1110,11 @@ if(b.baseR<=2.2||b.alpha<=.05){bubbles.splice(i,1);pushFx({k:'dot',x:bx,y:by,vx:
 }
 if((bubbles.length===0&&rinseState.timer>=rinseState.minDur)||rinseState.timer>=rinseState.maxDur)finishRinse();
 }
-pet.velScaleX+=((1-pet.scaleX)*160-pet.velScaleX*12)*dt;
-pet.velScaleY+=((1-pet.scaleY)*160-pet.velScaleY*12)*dt;
+stepPetSpringAndFx(dt);
+}
+function stepPetSpringAndFx(dt){
+pet.velScaleX+=((1-pet.scaleX)*165-pet.velScaleX*12.5)*dt;
+pet.velScaleY+=((1-pet.scaleY)*165-pet.velScaleY*12.5)*dt;
 pet.scaleX+=pet.velScaleX*dt;pet.scaleY+=pet.velScaleY*dt;
 if(pokeVisual&&(pokeVisual.t-=dt)<=0)pokeVisual=null;
 if(!petVisual.active&&petVisual.alpha>0)petVisual.alpha=Math.max(0,petVisual.alpha-dt*4.2);
@@ -697,6 +1123,8 @@ const e=effects[i];if((e.life-=dt)<=0){effects.splice(i,1);continue;}
 if(e.k==='heart')e.y+=e.vy*dt;
 else if(e.k==='dot'){e.x+=e.vx*dt;e.y+=e.vy*dt;e.vy+=e.g*dt;}
 else if(e.k==='ripple')e.r=Math.min(e.maxR,e.r+34*dt);
+else if(e.k==='glowRipple')e.r+=(e.maxR-e.r)*Math.min(1,dt*6.8);
+else if(e.k==='dust'){e.x+=e.vx*dt;e.y+=e.vy*dt;e.vx*=Math.max(0,1-dt*3.2);e.vy*=Math.max(0,1-dt*2.4);e.r+=(e.maxR-e.r)*Math.min(1,dt*4.2);}
 }
 }
 function drawProp(frames,idx,targetW,axF,ayF,ox=0,oy=0,fb){
@@ -745,36 +1173,80 @@ ctx.strokeStyle=`rgba(255,255,255,${.55*(1-lr/(16*s))})`;ctx.lineWidth=1.2*s;
 ctx.beginPath();ctx.ellipse(bx,topY,lr*1.4,lr*.45,0,0,Math.PI*2);ctx.stroke();ctx.restore();
 }
 }
-function renderPet(m){
-const{f,dp,ratio,isRun}=m,px=pet.x*W,py=pet.y*H;
-const hop=pet.state==='run'?Math.abs(Math.sin(performance.now()*.014))*(isRun?2.5:12)*dp:0;
-const br=(pet.state==='idle'||pet.state==='purr')?Math.sin(performance.now()*.004)*.018:0;
-const shx=pet.shakeTimer>0?Math.sin(pet.shakeTimer*68)*8*dp*(pet.shakeTimer/.68):0;
-const sSc=Math.max(.55,1+(pet.jumpY-hop)/260);
-renderSoftShadow(px+shx*.35,py-3*dp,f.bbox.w*ratio*.46*sSc,14*dp*sSc,.30*sSc);
-ctx.save();ctx.translate(px+shx,py-hop+pet.jumpY);
-ctx.scale(pet.facing*-1*pet.scaleX*(1-br),pet.scaleY*(1+br));
+function renderPet(m,override=null){
+const{f,dp,ratio,isRun}=m;
+let px=pet.x*W,py=pet.y*H,hop=0,totalRot=0,sx=pet.scaleX,sy=pet.scaleY,shx=0;
+let shadowX=px,shadowY=py-3*dp,shadowSc=1,shadowAlpha=.30;
+if(override){
+px=override.x;py=override.y;totalRot=override.rot||0;
+sx*=override.sx||1;sy*=override.sy||1;
+shadowX=override.shadowX;shadowY=override.shadowY;
+shadowSc=override.shadowSc;shadowAlpha=override.shadowAlpha;
+}else{
+const mb=pet.moveBlend;
+const strideWave=Math.abs(Math.sin(pet.runPhase*Math.PI));
+hop=mb>.01?strideWave*(isRun?5.5:11.5)*dp*Math.min(1.15,mb):0;
+const gaitSq=mb>.01?(strideWave-.45)*.075*Math.min(1,mb):0;
+sx*=1-gaitSq*.8;sy*=1+gaitSq;
+const isIdleState=(pet.state==='idle'||pet.state==='purr')&&mb<.15;
+const br=isIdleState?Math.sin(pet.idleClock*2.5)*.017:0;
+const qEnv=isIdleState&&pet.quirkT>0?Math.sin((1-pet.quirkT/pet.quirkDur)*Math.PI):0;
+let idleRot=isIdleState?Math.sin(pet.idleClock*1.15)*.013:0;
+if(isIdleState&&pet.state==='purr')idleRot+=Math.sin(pet.idleClock*5.4)*.028;
+if(pet.quirkType===1)idleRot+=qEnv*.052;
+else if(pet.quirkType===2)idleRot-=qEnv*.052;
+const idleSq=pet.quirkType===3?qEnv*.036:0;
+sx*=(1-br)*(1+idleSq*.9);sy*=(1+br)*(1-idleSq);
+totalRot=pet.moveTilt+idleRot;
+shx=pet.shakeTimer>0?Math.sin(pet.shakeTimer*68)*8*dp*(pet.shakeTimer/.68):0;
+shadowX=px+shx*.35;shadowY=py-3*dp;
+shadowSc=Math.max(.52,1+(pet.jumpY-hop)/260);
+shadowAlpha=.30*shadowSc;
+}
+const fv=pet.facingVisual,fSign=fv>=0?1:-1,fMag=Math.max(.24,Math.abs(fv));
+const turnLift=(1-Math.abs(fv))*.045;
+renderSoftShadow(shadowX,shadowY,f.bbox.w*ratio*.46*shadowSc,14*dp*shadowSc,shadowAlpha);
+ctx.save();ctx.translate(px+shx,py-hop+(override?0:pet.jumpY));
+if(totalRot)ctx.rotate(totalRot);
+ctx.scale(-fSign*fMag*sx,sy*(1+turnLift));
 ctx.drawImage(f.canvas,-f.bbox.anchorX*ratio,-f.bbox.anchorY*ratio,f.canvas.width*ratio,f.canvas.height*ratio);
 ctx.restore();
+if(!override){
 for(const b of bubbles){
 ctx.save();ctx.globalAlpha=b.alpha;
 ctx.beginPath();ctx.arc(px+shx+b.nox*dp,py+b.noy*dp+pet.jumpY,Math.max(1,b.baseR*dp),0,Math.PI*2);
 ctx.fillStyle=`hsla(${b.hue},85%,78%,.42)`;ctx.fill();ctx.lineWidth=1.2;ctx.strokeStyle='rgba(255,255,255,.78)';ctx.stroke();ctx.restore();
 }
 }
+}
+function renderEffects(){
+for(const e of effects){
+const a=Math.max(0,e.life/e.max);
+ctx.save();ctx.globalAlpha=a;
+if(e.k==='dot'){ctx.fillStyle=e.col;ctx.beginPath();ctx.arc(e.x,e.y,e.r,0,Math.PI*2);ctx.fill();}
+else if(e.k==='dust'){
+const g=ctx.createRadialGradient(e.x,e.y,e.r*.1,e.x,e.y,e.r);
+g.addColorStop(0,'rgba(244,232,214,.55)');g.addColorStop(1,'rgba(244,232,214,0)');
+ctx.fillStyle=g;ctx.beginPath();ctx.arc(e.x,e.y,e.r,0,Math.PI*2);ctx.fill();
+}
+else if(e.k==='ripple'){ctx.strokeStyle='#fff';ctx.lineWidth=e.lw;ctx.beginPath();ctx.ellipse(e.x,e.y,e.r*1.35,e.r*.45,0,0,Math.PI*2);ctx.stroke();}
+else if(e.k==='glowRipple'){
+ctx.shadowColor=`rgba(${e.col},${a*.85})`;ctx.shadowBlur=12;
+ctx.strokeStyle=`rgba(${e.col},${a*.92})`;ctx.lineWidth=e.lw*(.45+a*.55);
+ctx.beginPath();ctx.arc(e.x,e.y,e.r,0,Math.PI*2);ctx.stroke();
+}
+else if(e.k==='heart'){const s=e.sz*2.4;ctx.drawImage(heartStamp,e.x-s*.5,e.y-s*.5,s,s);}
+ctx.restore();
+}
+}
 function render(){
 ctx.clearRect(0,0,W,H);
 if(!bgImg||spriteFrames.length<4)return;
 if(bgCache)ctx.drawImage(bgCache,0,0,W,H);
+if(cuddle.active){renderCuddleScene();renderEffects();return;}
 const m=getFrameMetrics();
 if(bowl&&bowl.y<=pet.y){renderBowl();renderPet(m);}else{renderPet(m);if(bowl)renderBowl();}
-for(const e of effects){
-ctx.save();ctx.globalAlpha=Math.max(0,e.life/e.max);
-if(e.k==='dot'){ctx.fillStyle=e.col;ctx.beginPath();ctx.arc(e.x,e.y,e.r,0,Math.PI*2);ctx.fill();}
-else if(e.k==='ripple'){ctx.strokeStyle='#fff';ctx.lineWidth=e.lw;ctx.beginPath();ctx.ellipse(e.x,e.y,e.r*1.35,e.r*.45,0,0,Math.PI*2);ctx.stroke();}
-else if(e.k==='heart'){const s=e.sz*2.4;ctx.drawImage(heartStamp,e.x-s*.5,e.y-s*.5,s,s);}
-ctx.restore();
-}
+renderEffects();
 if(wand.active){
 ctx.save();ctx.strokeStyle='#d7ccc8';ctx.lineWidth=3;
 ctx.beginPath();ctx.moveTo(W*.95,H*.85);ctx.lineTo(wand.x*W,wand.y*H);ctx.stroke();
@@ -839,6 +1311,7 @@ if(taskQueue.length)requestAnimationFrame(drain);else taskRunning=false;
 }
 }
 function downscale(src,maxSide){
+if(!maxSide)return src;
 const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height,lg=Math.max(sw,sh);
 if(lg<=maxSide)return src;
 const sc=maxSide/lg,off=document.createElement('canvas');
@@ -846,7 +1319,7 @@ off.width=Math.round(sw*sc);off.height=Math.round(sh*sc);
 off.getContext('2d').drawImage(src,0,0,off.width,off.height);
 src.close?.();return off;
 }
-async function fetchImg(src,maxSide,recErr=true){
+async function fetchImg(src,maxSide=0,recErr=true){
 if(loadedUrls.has(src))return null;
 const clean=src.replace('./','');
 try{
@@ -867,45 +1340,55 @@ if(recErr)errorLogs.push(`${clean}: ${err.name==='AbortError'?'連線逾時':(er
 return null;
 }
 }
-async function loadFirst(list,maxSide,count=true){
+async function loadFirst(list,maxSide=0,count=true){
 for(const src of list){
 const r=await fetchImg(src,maxSide,count);
 if(r){if(count){loadedCount++;loadingText.textContent=`正在開啟鹿角小屋 (${loadedCount}/2)...`;}return r;}
 }
 return null;
 }
+function scheduleIdle(fn,delay=80){
+if(typeof requestIdleCallback==='function')setTimeout(()=>requestIdleCallback(fn,{timeout:600}),delay);
+else setTimeout(fn,delay);
+}
 function startLazyLoad(){
-const run=()=>{
-loadFirst(CFG.RUN_DOG,1024,false).then(r=>{
+// Wave 1: 4-frame running gait sheet
+scheduleIdle(()=>{
+loadFirst(CFG.RUN_DOG,0,false).then(r=>{
 if(r)enqueueTask(()=>{
 const fs=processGridSheet(r.img,2,2,CFG.RUN_TOL,1024);
+r.img?.close?.();
 if(fs.length===4&&fs.every(f=>f.bbox.w>16&&f.bbox.h>16)){
 dogRun={frames:fs,w:Math.max(...fs.map(f=>f.bbox.w)),h:Math.max(...fs.map(f=>f.bbox.h))};
 }
 });
 });
+},50);
+// Wave 2: Interactive props & extra pet sheets
+scheduleIdle(()=>{
+for(const s of CFG.PROPS){
+loadFirst([`./${s.b}.webp`,`./${s.b}.png`],0,false).then(r=>{
+if(r)enqueueTask(()=>{propAssets[s.k]=processGridSheet(r.img,s.c,s.r,CFG.TOL,s.m);r.img?.close?.();});
+});
+}
 for(const grp of CFG.EXTRA_PETS){
 if(grp.includes(primaryPetUrl))continue;
-loadFirst(grp,1024,false).then(r=>{
+loadFirst(grp,0,false).then(r=>{
 if(r){allSheets.push({img:r.img,isDog:/dog/i.test(r.url)});if(allSheets.length>1)$('btn-switch').style.display='flex';}
 });
 }
-for(const s of CFG.PROPS){
-loadFirst([`./${s.b}.webp`,`./${s.b}.png`],s.m,false).then(r=>{
-if(r)enqueueTask(()=>{propAssets[s.k]=processGridSheet(r.img,s.c,s.r,CFG.TOL,s.m);});
-});
+},180);
+// Wave 3: 4 MP3 audio files non-blocking
+scheduleIdle(()=>{probeOptionalMedia();},320);
 }
-probeOptionalMedia();
-};
-if(typeof requestIdleCallback==='function')requestIdleCallback(run,{timeout:600});
-else setTimeout(run,60);
-}
-Promise.all([loadFirst(CFG.BG,1080,true),loadFirst(CFG.PETS,1024,true)]).then(([r1,r2])=>{
+Promise.all([loadFirst(CFG.BG,0,true),loadFirst(CFG.PETS,0,true)]).then(([r1,r2])=>{
 if(r1)bgImg=r1.img;
 if(r2){allSheets.push({img:r2.img,isDog:/dog/i.test(r2.url)});primaryPetUrl=r2.url;}
 if(bgImg&&allSheets.length>0){
 rebuildBgCache(true);spriteFrames=getOrProcessSheet(0);
-loadingScreen.classList.add('hidden');startLazyLoad();
+render();
+loadingScreen.classList.add('hidden');
+requestAnimationFrame(startLazyLoad);
 }else{
 $('loading-spinner').style.display='none';
 const err=(errorLogs.slice(0,2).join(' | ')||'找不到預設圖檔 (404)').replace(/[<>&]/g,'');
