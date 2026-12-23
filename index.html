@@ -9,8 +9,9 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icon-192.webp" type="image/webp">
 <link rel="apple-touch-icon" href="./icon-192.webp">
-<link rel="preload" href="./bg.webp" as="image" type="image/webp" fetchpriority="high">
-<link rel="preload" href="./dog_sheet.webp" as="image" type="image/webp" fetchpriority="high">
+<link rel="preload" href="./bg_pan.webp" as="image" type="image/webp" fetchpriority="high">
+<link rel="preload" href="./dog_idle_v2.webp" as="image" type="image/webp" fetchpriority="high">
+<link rel="preload" href="./dog_run_strip.webp" as="image" type="image/webp" fetchpriority="high">
 <title>鹿角小屋</title>
 <style>
 :root{--glass:rgba(255,250,244,.80);--bdr:rgba(255,255,255,.68);--shd:0 4px 12px rgba(34,22,12,.18);--app-h:100dvh}
@@ -93,7 +94,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 </div>
 <div id="install-modal" class="fc">
 <div class="mc">
-<h3><span>📲 安裝「鹿角小屋」</span><span style="font-size:11px;color:#8c6e54">v2.3.1</span></h3>
+<h3><span>📲 安裝「鹿角小屋」</span><span style="font-size:11px;color:#8c6e54">v2.4.0</span></h3>
 <div id="diag-info" class="db">正在檢查離線與媒體狀態...</div>
 <div style="font-size:12px;color:#5a4230"><b>Brave / Chrome 安裝：</b><br>點瀏覽器選單 <b>⋮</b> →「<b>安裝應用程式</b>」即可全螢幕離線啟動；更新後若畫面異常請點下方清快取。</div>
 <div class="ma"><button id="btn-force-refresh" class="mb s" type="button">🔄 清快取更新</button><button id="btn-close-modal" class="mb p" type="button">知道了</button></div>
@@ -101,23 +102,26 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 </div>
 <div id="loading-screen" class="fc">
 <div class="spin" id="loading-spinner"></div>
-<div id="loading-text">正在開啟鹿角小屋 (0/2)...</div>
+<div id="loading-text">正在開啟鹿角小屋 (0/3)...</div>
 <button id="btn-retry" type="button" onclick="location.reload()">重新載入</button>
 </div>
 </div>
 <script>
 (()=>{
 const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-// 步態切換開關：'crossfade'（4 格低頻柔和淡入）｜ 'glide'（單一穩定姿態滑步 + 微幅呼吸）
-const RUN_MODE='crossfade';
+// v2.4.0 核心移動與攝影機參數（可微調防滑步與鏡頭阻尼）
+const STRIDE_FACTOR=0.036;   // 步態推進係數：gaitPhase += |pet.vx| * STRIDE_FACTOR * dt
+const CAM_SMOOTH=5.5;        // cameraX 平滑追蹤係數（指數阻尼）
 const CFG={
-VER:'2.3.1',SAVE_KEY:'antler_house_pet_v2',LEGACY_KEY:'doll_house_pet_v1',
-TOL:22,RUN_TOL:24,MAX_FX:120,
-RUN_MODE,RUN_FPS:4.8,RUN_FADE_MS:55,TURN_FADE_MS:80,
-BG:['./bg.webp','./bg.png','./bg.jpg','./1797163576685.png'],
-PETS:['./dog_sheet.webp','./dog_sheet.png','./cat_sheet.webp','./cat_sheet.png','./1797164321685.png'],
+VER:'2.4.0',SAVE_KEY:'antler_house_pet_v2',LEGACY_KEY:'doll_house_pet_v1',
+TOL:22,RUN_TOL:24,MAX_FX:140,
+STRIDE_FACTOR,CAM_SMOOTH,
+BG:['./bg_pan.webp','./bg.webp','./bg.png','./bg.jpg'],
+IDLE_V2:['./dog_idle_v2.webp'],
+RUN_STRIP:['./dog_run_strip.webp'],
+PETS:['./dog_sheet.webp','./dog_sheet.png','./cat_sheet.webp','./cat_sheet.png'],
 RUN_DOG:['./dog_run_sheet.webp','./dog_run_sheet.png','./dog_run_sheet.jpg'],
-EXTRA_PETS:[['./cat_sheet.webp','./cat_sheet.png','./1797164321685.png'],['./dog_sheet.webp','./dog_sheet.png']],
+EXTRA_PETS:[['./cat_sheet.webp','./cat_sheet.png']],
 PROPS:[
 {k:'poke',b:'hand_poke',c:1,r:1,m:512},{k:'pet',b:'hand_pet',c:1,r:1,m:512},
 {k:'shower',b:'hand_shower',c:1,r:1,m:640},{k:'beefBowl',b:'beef_bowl_sheet',c:5,r:1,m:1280},
@@ -155,8 +159,8 @@ diagInfo.innerHTML=
 `版本：<b>v${CFG.VER}</b>（已生效）<br>`+
 `離線引擎：${swOk?'✅ 已接管':'⏳ 剛註冊（請重整一次）'}<br>`+
 `清單 / 圖示：${mfOk&&(icW||icP)?'✅ 正常':'❌ 缺 manifest 或 icon-192'}<br>`+
-`實錄音效：${audioLoaded}/4 ｜ 連續步態：${dogRun?'✅ 已載入':'⏳ 未載入'}<br>`+
-`可視視窗：${Math.round(W)}×${Math.round(H)}px（vv:${vvH}px）`;
+`全景世界：${Math.round(worldW)}×${Math.round(H)}px ｜ 步態：${dogRun?`✅ ${dogRun.frames.length}幀`:'⏳ 未載入'}<br>`+
+`實錄音效：${audioLoaded}/4 ｜ 可視視窗：${Math.round(W)}×${Math.round(H)}px（vv:${vvH}px）`;
 }
 btnInstall.addEventListener('click',async()=>{
 unlockAudio();playPop();
@@ -177,6 +181,7 @@ location.reload();
 });
 const appEl=$('app'),canvas=$('game'),ctx=canvas.getContext('2d');
 let W=0,H=0,DPR=Math.min(devicePixelRatio||1,2),bgImg=null,bgCache=null,cBgW=0,cBgH=0,rsTm=null;
+let worldW=0,cameraX=0,bgDpr=1,petReady=false;
 const hasDvh=typeof CSS!=='undefined'&&CSS.supports?.('height','100dvh');
 const heartStamp=(()=>{
 const c=document.createElement('canvas');c.width=c.height=72;
@@ -194,15 +199,27 @@ return c;
 })();
 function rebuildBgCache(force=false){
 if(!bgImg||W<=0||H<=0)return;
-const tw=Math.round(W*DPR),th=Math.round(H*DPR);
+const bw=bgImg.naturalWidth||bgImg.width,bh=bgImg.naturalHeight||bgImg.height;
+const sc=Math.max(H/bh,W/bw);
+const newWorldW=Math.max(W,Math.round(bw*sc));
+const prevWorldW=worldW;
+worldW=newWorldW;
+bgDpr=Math.min(DPR,4096/Math.max(1,worldW));
+const tw=Math.round(worldW*bgDpr),th=Math.round(H*bgDpr);
 if(!force&&bgCache&&Math.abs(tw-cBgW)<=2&&Math.abs(th-cBgH)<=2)return;
 const off=document.createElement('canvas');off.width=tw;off.height=th;
-const bw=bgImg.naturalWidth||bgImg.width,bh=bgImg.naturalHeight||bgImg.height;
-const sc=Math.max(tw/bw,th/bh),dw=bw*sc,dh=bh*sc;
+const dw=bw*sc*bgDpr,dh=bh*sc*bgDpr;
 off.getContext('2d').drawImage(bgImg,(tw-dw)/2,(th-dh)/2,dw,dh);
 bgCache=off;cBgW=tw;cBgH=th;
+if(petReady&&prevWorldW>0&&prevWorldW!==worldW){
+const k=worldW/prevWorldW;
+pet.wx*=k;pet.twx*=k;
+if(bowl)bowl.wx*=k;
+if(wand.active)wand.wx*=k;
+if(rinseState.active)rinseState.wx*=k;
+cameraX=clamp(pet.wx-W*.5,0,Math.max(0,worldW-W));
 }
-let petReady=false;
+}
 function syncViewport(imm=false){
 if(!hasDvh)document.documentElement.style.setProperty('--app-h',Math.round(visualViewport?visualViewport.height:innerHeight)+'px');
 const r=appEl.getBoundingClientRect();W=r.width;H=r.height;
@@ -211,7 +228,8 @@ ctx.setTransform(DPR,0,0,DPR,0,0);
 if(imm)rebuildBgCache(true);
 else{clearTimeout(rsTm);rsTm=setTimeout(()=>rebuildBgCache(false),150);}
 if(petReady&&!cuddle.active){
-pet.x=clampPetX(pet.x,pet.y);pet.tx=clampPetX(pet.tx,pet.ty);
+pet.wx=clampPetWx(pet.wx,pet.y);pet.twx=clampPetWx(pet.twx,pet.ty);
+cameraX=clamp(pet.wx-W*.5,0,Math.max(0,worldW-W));
 }
 }
 addEventListener('resize',()=>syncViewport(false));
@@ -451,11 +469,27 @@ frames.push({canvas:off,bbox:scanBbox(d,cw,ch)});
 }
 return frames;
 }
+function sliceAlignedStrip(img,cols=1,baselineFrac=368/384){
+const rw=img.naturalWidth||img.width,rh=img.naturalHeight||img.height;
+const cw=Math.round(rw/cols),ch=rh,frames=[];
+for(let c=0;c<cols;c++){
+const off=document.createElement('canvas');off.width=cw;off.height=ch;
+const octx=off.getContext('2d',{willReadFrequently:true});
+octx.drawImage(img,c*rw/cols,0,rw/cols,rh,0,0,cw,ch);
+const bb=scanBbox(octx.getImageData(0,0,cw,ch).data,cw,ch);
+bb.anchorX=cw*.5;
+bb.anchorY=Math.round(ch*baselineFrac);
+frames.push({canvas:off,bbox:bb});
+}
+return frames;
+}
 function getOrProcessSheet(idx){
 if(framesCache.has(idx))return framesCache.get(idx);
-const sh=allSheets[idx],f=processGridSheet(sh.img,2,2,CFG.TOL,1024);
+const sh=allSheets[idx];
+const f=sh.isV2?sliceAlignedStrip(sh.img,1,368/384):processGridSheet(sh.img,2,2,CFG.TOL,1024);
 sh.img?.close?.();sh.img=null;
-framesCache.set(idx,f);return f;
+const out=sh.isV2?[f[0],f[0],f[0],f[0]]:f;
+framesCache.set(idx,out);return out;
 }
 const stats={hunger:80,thirst:80,clean:85,mood:90};
 const progress={petStreaks:0,feedCount:0,bathCount:0,affection:0,lastMomentTs:0};
@@ -475,7 +509,7 @@ const saveStats=()=>{try{localStorage.setItem(CFG.SAVE_KEY,JSON.stringify({...st
 const btnMoment=$('btn-moment');
 const CUDDLE_DUR=5.30,PAT_TIMES=[2.45,3.00,3.55];
 const cuddle={
-active:false,t:0,startX:.5,startY:.76,
+active:false,t:0,startWx:0,startY:.76,
 kissDone:false,patCount:0,landDone:false,
 patRecoil:0,patRecoilV:0
 };
@@ -490,10 +524,10 @@ bowl=null;pokeVisual=null;
 if(mode!=='normal')setMode('normal');
 rinseState.active=rinseState.manual=false;bubbles.length=0;wand.active=false;
 resetPtr();
-pet.vx=pet.vy=pet.speed=0;pet.isMoving=false;pet.moveBlend=0;
+pet.vx=pet.vy=pet.speed=0;pet.isMoving=false;pet.didTravel=false;
 pet.jumpY=pet.jumpVy=0;pet.pendingJump=false;pet.shakeTimer=0;
-pet.tx=pet.x;pet.ty=pet.y;setFacing(-1);pet.state='idle';pet.stateTimer=0;
-cuddle.active=true;cuddle.t=0;cuddle.startX=pet.x;cuddle.startY=pet.y;
+pet.twx=pet.wx;pet.ty=pet.y;pet.facing=-1;pet.state='idle';pet.stateTimer=0;
+cuddle.active=true;cuddle.t=0;cuddle.startWx=pet.wx;cuddle.startY=pet.y;
 cuddle.kissDone=false;cuddle.patCount=0;cuddle.landDone=false;
 cuddle.patRecoil=0;cuddle.patRecoilV=0;
 momentActive=true;
@@ -505,8 +539,8 @@ if(!cuddle.active&&!momentActive)return;
 cuddle.active=false;momentActive=false;
 btnMoment.classList.remove('playing');
 resetPtr();
-pet.x=clampPetX(cuddle.startX,cuddle.startY);pet.y=cuddle.startY;pet.tx=pet.x;pet.ty=pet.y;
-pet.vx=pet.vy=pet.speed=0;pet.isMoving=false;pet.moveBlend=0;
+pet.wx=clampPetWx(cuddle.startWx,cuddle.startY);pet.y=cuddle.startY;pet.twx=pet.wx;pet.ty=pet.y;
+pet.vx=pet.vy=pet.speed=0;pet.isMoving=false;pet.didTravel=false;
 if(!interrupted){
 setState('purr',1.35);
 stats.mood=Math.min(100,stats.mood+8);
@@ -518,7 +552,7 @@ setState('idle',0);saveStats();
 lastT=performance.now();
 }
 function computeCuddlePose(t){
-const startPx=cuddle.startX*W,startPy=cuddle.startY*H;
+const startPx=clamp(cuddle.startWx-cameraX,W*.16,W*.84),startPy=cuddle.startY*H;
 const dpStart=getDepth(cuddle.startY);
 const usePurr=cuddle.kissDone;
 const m=getFrameMetrics(cuddle.startY,!usePurr);
@@ -555,7 +589,7 @@ const dogX=lerp(startPx,holdX,lift)-patStage*Math.min(W*.045,drawW*.11)-rec*4.5;
 const dogY=lerp(startPy,holdY,lift)-liftElastic+sway+rec*3.5;
 const dogRot=kissAmt*.055-patStage*.145-rec*.075;
 const cosR=Math.cos(dogRot),sinR=Math.sin(dogRot);
-const nLx=-drawW*(usePurr?.306:.340),nLy=-drawH*(usePurr?.615:.490);
+const nLx=-drawW*(usePurr?.24:.26),nLy=-drawH*(usePurr?.54:.50);
 const noseX=dogX+nLx*cosR-nLy*sinR,noseY=dogY+nLx*sinR+nLy*cosR;
 const bLx=drawW*.30,bLy=-drawH*.34;
 const buttX=dogX+bLx*cosR-bLy*sinR,buttY=dogY+bLx*sinR+bLy*cosR;
@@ -568,7 +602,6 @@ const kissHeadX=noseX+headR*.62,kissHeadY=noseY-headR*.58;
 const headX=lerp(baseHeadX,kissHeadX,kissAmt);
 const headY=Math.max(minTop+headR,lerp(baseHeadY,kissHeadY,kissAmt)+bend*headR*.26);
 const headTilt=-kissAmt*.34+bend*.08-patStage*.08;
-// Left arm (cradling arm in front of dog chest/belly)
 const reachA=eIO(seg(t,.06,.44));
 const releaseE=eIO(seg(t,4.76,CUDDLE_DUR));
 const lShX=pCx-shW,lShY=shY+headR*.15;
@@ -578,7 +611,6 @@ const lHandY=lerp(lerp(dogY-drawH*.55,lHoldY,reachA),dogY-drawH*.50,releaseE);
 const lElX=Math.max(18,Math.min(lShX,lHandX)-headR*(.48-.12*patStage));
 const lElY=(lShY+lHandY)*.53+headR*.28;
 const lHandAng=lerp(.25,-.18,lift)+patStage*.12;
-// Right arm (support -> 3 butt pats)
 const rShX=pCx+shW,rShY=shY+headR*.15;
 const rCupX=dogX+drawW*.27,rCupY=dogY-drawH*.26;
 let rHandX=lerp(lerp(dogX+drawW*.66,rCupX,reachA),dogX+drawW*.62,releaseE);
@@ -592,7 +624,7 @@ if(dtP>=-.27&&dtP<.28){
 if(dtP<-.08)patLift=eSine((dtP+.27)/.19);
 else if(dtP<0){const u=(dtP+.08)/.08;patLift=1-u*u;}
 else if(dtP<.10){patPress=Math.sin((dtP/.10)*Math.PI);patLift=-.08*patPress;}
-else{patLift=i<2?eSine((dtP-.10)/.18)*.42:(1-eSine((dtP-.10)/.18))*0;}
+else{patLift=i<2?eSine((dtP-.10)/.18)*.42:0;}
 break;
 }
 }
@@ -620,21 +652,18 @@ petOverride:{x:dogX,y:dogY,rot:dogRot,sx:liftSx,sy:liftSy,shadowX:startPx,shadow
 function updateCuddle(dt){
 try{
 cuddle.t+=dt;
-stepTurnFade(dt);
 cuddle.patRecoilV+=(-cuddle.patRecoil*190-cuddle.patRecoilV*14)*dt;
 cuddle.patRecoil+=cuddle.patRecoilV*dt;
 const pose=computeCuddlePose(cuddle.t);
 if(!pose){finishCuddle(true);return;}
-// Stage B kiss contact trigger at t = 1.52s
 if(!cuddle.kissDone&&cuddle.t>=1.52){
 cuddle.kissDone=true;
 pet.state='purr';
 triggerJelly(1.18,.84);
 playKiss();vibrate([14,30,18]);
-spawnGlowRipple(pose.noseX,pose.noseY,42*pose.dp,'255,204,222',2.8,.62);
-for(let i=0;i<5;i++)spawnHeart(pose.noseX+(Math.random()-.5)*26,pose.noseY-6-Math.random()*14);
+spawnGlowRipple(pose.noseX+cameraX,pose.noseY,42*pose.dp,'255,204,222',2.8,.62);
+for(let i=0;i<5;i++)spawnHeart(pose.noseX+cameraX+(Math.random()-.5)*26,pose.noseY-6-Math.random()*14);
 }
-// Stage C precise 3 butt pats at 2.45s, 3.00s, 3.55s
 while(cuddle.patCount<PAT_TIMES.length&&cuddle.t>=PAT_TIMES[cuddle.patCount]){
 cuddle.patCount++;
 triggerJelly(.88,1.14);
@@ -642,14 +671,13 @@ cuddle.patRecoil=1;cuddle.patRecoilV=0;
 playPat(cuddle.patCount);
 if(cuddle.patCount===3)playPurr();
 vibrate(16);
-spawnGlowRipple(pose.buttX,pose.buttY,38*pose.dp,'255,222,232',2.5,.52);
-for(let i=0;i<2+(cuddle.patCount===3?1:0);i++)spawnHeart(pose.buttX+(Math.random()-.5)*22,pose.buttY-8);
+spawnGlowRipple(pose.buttX+cameraX,pose.buttY,38*pose.dp,'255,222,232',2.5,.52);
+for(let i=0;i<2+(cuddle.patCount===3?1:0);i++)spawnHeart(pose.buttX+cameraX+(Math.random()-.5)*22,pose.buttY-8);
 for(let i=0;i<5;i++){
 const a=-Math.PI*(.15+Math.random()*.7),sp=35+Math.random()*55;
-pushFx({k:'dot',x:pose.buttX,y:pose.buttY,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-18,g:140,r:2.1+Math.random()*1.4,col:'rgba(255,244,228,.92)',life:.42,max:.42});
+pushFx({k:'dot',wx:pose.buttX+cameraX,y:pose.buttY,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-18,g:140,r:2.1+Math.random()*1.4,col:'rgba(255,244,228,.92)',life:.42,max:.42});
 }
 }
-// Stage D soft landing bounce at t = 4.72s
 if(!cuddle.landDone&&cuddle.t>=4.72){
 cuddle.landDone=true;
 triggerJelly(1.13,.88);
@@ -812,52 +840,54 @@ saveStats();
 }
 let lastT=performance.now();
 const pet={
-x:.5,y:.76,tx:.5,ty:.76,vx:0,vy:0,speed:0,isMoving:false,
-facing:-1,prevFacing:-1,turnFadeT:1,state:'idle',stateTimer:0,
-runPhase:0,runFrame:0,prevRunFrame:0,runFadeT:1,
-moveBlend:0,
+wx:0,y:.78,twx:0,ty:.78,vx:0,vy:0,speed:0,isMoving:false,didTravel:false,
+facing:1,state:'idle',stateTimer:0,gaitPhase:0,
 scaleX:1,scaleY:1,velScaleX:0,velScaleY:0,jumpY:0,jumpVy:0,
 pendingJump:false,shakeTimer:0,roam:false,roamTimer:0,
 idleClock:0
 };
-function setFacing(dir){
-if(dir!==1&&dir!==-1)return;
-if(dir!==pet.facing){pet.prevFacing=pet.facing;pet.facing=dir;pet.turnFadeT=0;}
-}
-function stepTurnFade(dt){
-if(pet.turnFadeT<1){
-const dur=Math.max(.001,CFG.TURN_FADE_MS/1000);
-pet.turnFadeT=Math.min(1,pet.turnFadeT+dt/dur);
-}
-}
 let mode='normal',bowl=null,pokeVisual=null;
-const wand={active:false,x:.5,y:.45},bubbles=[],effects=[];
-const petVisual={active:false,x:0,y:0,tilt:0,phase:0,alpha:0};
-const rinseState={active:false,x:.5,y:.65,timer:0,minDur:1.35,maxDur:3.4,manual:false};
+const wand={active:false,wx:0,y:.45},bubbles=[],effects=[];
+const petVisual={active:false,wx:0,y:0,tilt:0,phase:0,alpha:0};
+const rinseState={active:false,wx:0,y:.65,timer:0,minDur:1.35,maxDur:3.4,manual:false};
 const setState=(st,dur=0)=>{pet.state=st;pet.stateTimer=dur;};
 const triggerJelly=(sx=1.22,sy=.78)=>{pet.scaleX=sx;pet.scaleY=sy;};
 const triggerJump=(vy=-340)=>{if(pet.jumpY===0){pet.jumpVy=vy;pet.scaleX=.86;pet.scaleY=1.18;}};
 const pushFx=it=>{if(effects.length>=CFG.MAX_FX)effects.shift();effects.push(it);};
-const spawnHeart=(px,py)=>pushFx({k:'heart',x:px+(Math.random()-.5)*42,y:py-24,vy:-48-Math.random()*28,life:1.15,max:1.15,sz:17+Math.random()*9});
-const spawnGlowRipple=(x,y,maxR=44,col='255,214,228',lw=2.6,dur=.58)=>pushFx({k:'glowRipple',x,y,r:6,maxR,col,lw,life:dur,max:dur});
+const spawnHeart=(wx,py)=>pushFx({k:'heart',wx:wx+(Math.random()-.5)*42,y:py-24,vy:-48-Math.random()*28,life:1.15,max:1.15,sz:17+Math.random()*9});
+const spawnGlowRipple=(wx,y,maxR=44,col='255,214,228',lw=2.6,dur=.58)=>pushFx({k:'glowRipple',wx,y,r:6,maxR,col,lw,life:dur,max:dur});
+function spawnArrivalSparkles(wx,py,dp=1){
+for(let i=0;i<3;i++)spawnHeart(wx+(Math.random()-.5)*46*dp,py-6-Math.random()*20*dp);
+for(let i=0;i<6;i++){
+const ang=(Math.PI*2*i)/6+(Math.random()-.5)*.45,rad=(26+Math.random()*34)*dp;
+pushFx({
+k:'sparkle',
+wx:wx+Math.cos(ang)*rad,y:py+Math.sin(ang)*rad*.65-8*dp,
+vx:Math.cos(ang)*14*dp,vy:-(16+Math.random()*18)*dp,
+sz:(6+Math.random()*5)*dp,rot:Math.random()*Math.PI,
+life:.72+Math.random()*.28,max:1.0
+});
+}
+}
 const getDepth=ny=>.65+clamp((ny-.56)/.36,0,1)*.52;
 function spawnBubble(px,py){
 const dp=getDepth(pet.y);if(bubbles.length>75)bubbles.shift();
-bubbles.push({nox:(px-pet.x*W)/dp+(Math.random()-.5)*26,noy:(py-pet.y*H)/dp+(Math.random()-.5)*26,baseR:8+Math.random()*11,alpha:1,hue:(Math.random()*360)|0});
+const petSx=pet.wx-cameraX;
+bubbles.push({nox:(px-petSx)/dp+(Math.random()-.5)*26,noy:(py-pet.y*H)/dp+(Math.random()-.5)*26,baseR:8+Math.random()*11,alpha:1,hue:(Math.random()*360)|0});
 }
-function spawnCrumbs(bx,by,dp){
+function spawnCrumbs(bwx,by,dp){
 const cols=['#6d3b1e','#8d4e27','#4e2611','#b56a38'];
 for(let i=0;i<6;i++){
 const a=-Math.PI*(.2+Math.random()*.6),sp=(45+Math.random()*75)*dp;
-pushFx({k:'dot',x:bx+(Math.random()-.5)*24*dp,y:by-16*dp,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-35,g:340,r:(2.2+Math.random()*2)*dp,col:cols[i&3],life:.55,max:.55});
+pushFx({k:'dot',wx:bwx+(Math.random()-.5)*24*dp,y:by-16*dp,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-35,g:340,r:(2.2+Math.random()*2)*dp,col:cols[i&3],life:.55,max:.55});
 }
 }
-function spawnDrops(sx,sy,tx,ty,n=3){
+function spawnDrops(swx,sy,twx,ty,n=3){
 for(let i=0;i<n;i++){
 const t=Math.random(),sp=t>.7;
 pushFx({
-k:'dot',x:sx+(tx-sx)*t+(Math.random()-.5)*18,y:sy+(ty-sy)*t+(Math.random()-.5)*14,
-vx:sp?(Math.random()-.5)*110:(tx-sx)*2.2+(Math.random()-.5)*25,
+k:'dot',wx:swx+(twx-swx)*t+(Math.random()-.5)*18,y:sy+(ty-sy)*t+(Math.random()-.5)*14,
+vx:sp?(Math.random()-.5)*110:(twx-swx)*2.2+(Math.random()-.5)*25,
 vy:sp?-(30+Math.random()*75):(ty-sy)*2.2+40,g:sp?320:120,
 r:(sp?2.1:1.7)+Math.random()*1.8,col:'rgba(185,236,255,.9)',life:sp?.35:.22,max:.35
 });
@@ -865,48 +895,58 @@ r:(sp?2.1:1.7)+Math.random()*1.8,col:'rgba(185,236,255,.9)',life:sp?.35:.22,max:
 }
 function getFrameMetrics(oy=pet.y,forceIdle=false){
 if(spriteFrames.length<4)return null;
-const dp=getDepth(oy);
-const useGlide=CFG.RUN_MODE==='glide';
-const isRun=!forceIdle&&!useGlide&&pet.state==='run'&&!!dogRun&&!!allSheets[sheetIdx]?.isDog;
-const f=isRun?dogRun.frames[pet.runFrame&3]:spriteFrames[forceIdle||useGlide&&pet.state==='run'?0:pet.state==='purr'?1:pet.state==='surprised'?2:pet.state==='run'?3:0];
-const prevF=isRun?dogRun.frames[pet.prevRunFrame&3]:null;
-const rw=isRun?dogRun.w:f.bbox.w,rh=isRun?dogRun.h:f.bbox.h;
+const sh=allSheets[sheetIdx],isV2=!!sh?.isV2,dp=getDepth(oy);
+const isRun=!forceIdle&&pet.state==='run'&&!!dogRun&&!!sh?.isDog;
+const nRun=dogRun?dogRun.frames.length:4;
+const f=isRun?dogRun.frames[((pet.gaitPhase|0)%nRun+nRun)%nRun]:spriteFrames[forceIdle?0:pet.state==='purr'?1:pet.state==='surprised'?2:pet.state==='run'?3:0];
+const rw=(isRun||isV2&&dogRun)?dogRun.w:f.bbox.w;
+const rh=(isRun||isV2&&dogRun)?dogRun.h:f.bbox.h;
 const ratio=Math.min((H*.27*dp)/rh,(W*.64)/rw);
-const refW=isRun?dogRun.w:spriteFrames[0].bbox.w;
-return{f,prevF,fadeU:isRun?pet.runFadeT:1,dp,ratio,drawW:f.bbox.w*ratio,drawH:f.bbox.h*ratio,refDrawW:refW*ratio,isRun};
+const refW=(isRun||isV2&&dogRun)?dogRun.w:spriteFrames[0].bbox.w;
+return{f,dp,ratio,drawW:f.bbox.w*ratio,drawH:f.bbox.h*ratio,refDrawW:refW*ratio,isRun,nativeDir:isV2?1:-1};
 }
-function getHorizontalPad(ny=pet.y){
-if(W<=0)return .24;
+function getPadW(ny=pet.y){
+if(W<=0)return 90;
 const mIdle=getFrameMetrics(ny,true);
-let drawW=mIdle?mIdle.drawW:W*.44;
-if(dogRun&&allSheets[sheetIdx]?.isDog){
-const dp=getDepth(ny),rRun=Math.min((H*.27*dp)/dogRun.h,(W*.64)/dogRun.w);
-drawW=Math.max(drawW,dogRun.w*rRun);
+let drawW=mIdle?Math.max(mIdle.drawW,mIdle.refDrawW):W*.44;
+return clamp(drawW*.5+14,W*.16,W*.38);
 }
-return clamp((drawW*.5+12)/W,.16,.36);
-}
-const clampPetX=(nx,ny=pet.y)=>{const p=getHorizontalPad(ny);return clamp(nx,p,1-p);};
+const clampPetWx=(wx,ny=pet.y)=>{
+const p=getPadW(ny),mw=Math.max(W,worldW);
+return clamp(wx,p,Math.max(p,mw-p));
+};
 function dockPetToBowl(){
 if(!bowl)return;
-const dockY=.76,m=getFrameMetrics(dockY,true);
-bowl.y=.83;pet.ty=dockY;
-const petHW=m?(m.drawW*.5)/W:.22,bowlHW=((bowl.type==='food'?44:47)*getDepth(bowl.y))/W,gap=bowlHW+petHW-.02;
-if(bowl.type==='food'){bowl.x=.20;pet.tx=clampPetX(bowl.x+gap,dockY);}
-else{bowl.x=.80;pet.tx=clampPetX(bowl.x-gap,dockY);}
+const dockY=.78,m=getFrameMetrics(dockY,true),dp=getDepth(dockY);
+bowl.y=.84;pet.ty=dockY;
+const petHW=m?m.refDrawW*.5:85,bowlHW=(bowl.type==='food'?44:47)*getDepth(bowl.y),gap=petHW+bowlHW-6;
+const pad=getPadW(dockY),mw=Math.max(W,worldW);
+if(bowl.type==='food'){
+let bwx=pet.wx-gap;
+if(bwx<pad+bowlHW)bwx=pet.wx+gap;
+bowl.wx=clamp(bwx,bowlHW+16,mw-bowlHW-16);
+pet.twx=clampPetWx(bowl.wx+(bowl.wx<pet.wx?gap:-gap),dockY);
+}else{
+let bwx=pet.wx+gap;
+if(bwx>mw-pad-bowlHW)bwx=pet.wx-gap;
+bowl.wx=clamp(bwx,bowlHW+16,mw-bowlHW-16);
+pet.twx=clampPetWx(bowl.wx+(bowl.wx>pet.wx?-gap:gap),dockY);
+}
+pet.didTravel=false;
 }
 function isPointOnPet(px,py){
 const m=getFrameMetrics();if(!m)return false;
-const cx=pet.x*W,cy=pet.y*H+pet.jumpY;
+const cx=pet.wx-cameraX,cy=pet.y*H+pet.jumpY;
 return Math.abs(px-cx)<=Math.max(46,m.drawW*.52)&&py>=cy-m.drawH*1.06&&py<=cy+16;
 }
 function finishRinse(){
 rinseState.active=rinseState.manual=false;bubbles.length=0;
 stats.clean=Math.min(100,stats.clean+25);stats.mood=Math.min(100,stats.mood+5);
 pet.shakeTimer=.68;triggerJelly(1.22,.78);setState('purr',1.4);setMode('normal');
-playMeow();spawnHeart(pet.x*W,pet.y*H-55);recordBehavior('bath');
+playMeow();spawnHeart(pet.wx,pet.y*H-55);recordBehavior('bath');
 for(let i=0;i<12;i++){
 const a=-Math.PI*Math.random(),sp=70+Math.random()*110;
-pushFx({k:'dot',x:pet.x*W+(Math.random()-.5)*40,y:pet.y*H-45+(Math.random()-.5)*30,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-40,g:340,r:2.6,col:'rgba(195,240,255,.92)',life:.45,max:.45});
+pushFx({k:'dot',wx:pet.wx+(Math.random()-.5)*40,y:pet.y*H-45+(Math.random()-.5)*30,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-40,g:340,r:2.6,col:'rgba(195,240,255,.92)',life:.45,max:.45});
 }
 }
 let ptrId=null,downX=0,downY=0,movedDist=0,hitOnDown=false,didPet=false;
@@ -922,30 +962,30 @@ ptrId=e.pointerId;try{canvas.setPointerCapture(ptrId);}catch{}
 unlockAudio();
 const r=canvas.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
 downX=px;downY=py;movedDist=0;didPet=false;hitOnDown=isPointOnPet(px,py);
-if(rinseState.active){rinseState.manual=true;rinseState.x=px/W;rinseState.y=py/H;return;}
-if(mode==='toy'){wand.active=true;wand.x=px/W;wand.y=py/H;}
+if(rinseState.active){rinseState.manual=true;rinseState.wx=px+cameraX;rinseState.y=py/H;return;}
+if(mode==='toy'){wand.active=true;wand.wx=px+cameraX;wand.y=py/H;}
 });
 canvas.addEventListener('pointermove',e=>{
 if(momentActive||e.pointerId!==ptrId)return;
 const r=canvas.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
 const dx=px-downX,dy=py-downY,step=Math.hypot(dx,dy);
 movedDist+=step;downX=px;downY=py;
-if(rinseState.active){rinseState.manual=true;rinseState.x=px/W;rinseState.y=py/H;return;}
+if(rinseState.active){rinseState.manual=true;rinseState.wx=px+cameraX;rinseState.y=py/H;return;}
 if(mode==='toy'){
-wand.x=px/W;wand.y=py/H;
+wand.wx=px+cameraX;wand.y=py/H;
 if(step>2&&Math.random()<.35){
 pet.stateTimer=0;
-const ty=clamp(Math.max(.62,wand.y+.12),.60,.88);
-pet.ty=ty;pet.tx=clampPetX(wand.x,ty);
+const ty=clamp(Math.max(.64,wand.y+.12),.62,.88);
+pet.ty=ty;pet.twx=clampPetWx(wand.wx,ty);pet.didTravel=false;
 }
 return;
 }
 if(mode==='bath'&&isPointOnPet(px,py)&&step>1.5){spawnBubble(px,py);setState('purr',.45);playPurr();return;}
 if(isPointOnPet(px,py)&&movedDist>12&&step>1.5){
 didPet=true;setState('purr',.45);playPurr();
-petVisual.active=true;petVisual.x=px;petVisual.y=py;petVisual.alpha=1;
+petVisual.active=true;petVisual.wx=px+cameraX;petVisual.y=py;petVisual.alpha=1;
 petVisual.tilt+=(clamp(dx*.025,-.18,.18)-petVisual.tilt)*.35;petVisual.phase+=step*.12;
-if(Math.random()<.32)spawnHeart(px,py);
+if(Math.random()<.32)spawnHeart(px+cameraX,py);
 stats.mood=Math.min(100,stats.mood+Math.min(.35,step*.015));
 }else if(!isPointOnPet(px,py))petVisual.active=false;
 });
@@ -956,18 +996,20 @@ if(momentActive||rinseState.active)return;
 const r=canvas.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
 if(mode==='toy'){
 pet.stateTimer=0;
-const ty=clamp(Math.max(.62,py/H+.08),.60,.88);
-pet.ty=ty;pet.tx=clampPetX(px/W,ty);
+const ty=clamp(Math.max(.64,py/H+.08),.62,.88);
+pet.ty=ty;pet.twx=clampPetWx(px+cameraX,ty);pet.didTravel=false;
 pet.pendingJump=true;return;
 }
 if(movedDist<14){
 if(hitOnDown){
 setState('surprised',1.1);triggerJelly(1.22,.78);playMeow();vibrate(18);
-pokeVisual={x:px,y:py,t:.45,max:.45};stats.mood=Math.min(100,stats.mood+1.5);saveStats();
+pokeVisual={wx:px+cameraX,y:py,t:.45,max:.45};stats.mood=Math.min(100,stats.mood+1.5);saveStats();
 }else if(py>H*.54&&py<H*.91&&mode==='normal'){
 bowl=null;pet.pendingJump=false;pet.stateTimer=0;
-const ty=clamp(py/H,.58,.89);
-pet.ty=ty;pet.tx=clampPetX(px/W,ty);
+const ty=clamp(py/H,.60,.89);
+const twx=clampPetWx(px+cameraX,ty);
+pet.didTravel=Math.hypot(twx-pet.wx,(ty-pet.y)*H)>45;
+pet.ty=ty;pet.twx=twx;
 }
 }else{if(didPet&&movedDist>90)recordBehavior('pet');else saveStats();}
 });
@@ -992,7 +1034,7 @@ if(!isMuted){unlockAudio();playPop();}
 }else if(b.id==='btn-switch'&&!momentActive&&allSheets.length>1){
 unlockAudio();vibrate(12);
 sheetIdx=(sheetIdx+1)%allSheets.length;spriteFrames=getOrProcessSheet(sheetIdx);
-pet.x=clampPetX(pet.x,pet.y);pet.tx=clampPetX(pet.tx,pet.ty);
+pet.wx=clampPetWx(pet.wx,pet.y);pet.twx=clampPetWx(pet.twx,pet.ty);
 if(bowl)dockPetToBowl();triggerJelly(1.14,.86);playMeow();
 }
 });
@@ -1005,17 +1047,17 @@ $('hud-bottom').addEventListener('click',e=>{
 if(momentActive)return;
 const b=e.target.closest('.act');if(!b)return;
 unlockAudio();playPop();vibrate(8);
-if(b.id==='btn-feed'){setMode('normal');pet.stateTimer=0;bowl={type:'food',x:.20,y:.83,bites:4,sc:1,emptyT:0};dockPetToBowl();}
-else if(b.id==='btn-water'){setMode('normal');pet.stateTimer=0;bowl={type:'water',x:.80,y:.83,bites:4,sc:1,emptyT:0};dockPetToBowl();}
+if(b.id==='btn-feed'){setMode('normal');pet.stateTimer=0;bowl={type:'food',wx:pet.wx,y:.84,bites:4,sc:1,emptyT:0};dockPetToBowl();}
+else if(b.id==='btn-water'){setMode('normal');pet.stateTimer=0;bowl={type:'water',wx:pet.wx,y:.84,bites:4,sc:1,emptyT:0};dockPetToBowl();}
 else if(b.id==='btn-bath')setMode('bath');
-else if(b.id==='btn-toy'){setMode('toy');wand.x=.5;wand.y=.48;}
+else if(b.id==='btn-toy'){setMode('toy');wand.wx=cameraX+W*.5;wand.y=.48;}
 else if(b.id==='btn-roam'){pet.roam=!pet.roam;b.classList.toggle('active',pet.roam);pet.roamTimer=.2;}
 });
 $('btn-rinse').addEventListener('click',e=>{
 if(momentActive||rinseState.active)return;
 unlockAudio();playSplash(.24);vibrate(14);
 rinseState.active=true;rinseState.timer=0;rinseState.manual=false;
-rinseState.x=pet.x;rinseState.y=pet.y-.14;
+rinseState.wx=pet.wx;rinseState.y=pet.y-.14;
 e.currentTarget.style.display='none';
 });
 const hudRefs=['hunger','thirst','clean','mood'].reduce((a,k)=>(a[k]={v:$(`val-${k}`),b:$(`bar-${k}`),d:$(`dot-${k}`),last:-1},a),{});
@@ -1028,6 +1070,7 @@ if(val!==r.last){r.last=val;r.v.textContent=val;r.b.style.width=val+'%';r.d?.cla
 let eatT=0,saveT=0;
 function update(dt){
 if(cuddle.active){updateCuddle(dt);return;}
+if(!petReady)return;
 stats.hunger=Math.max(0,stats.hunger-dt*.025);
 stats.thirst=Math.max(0,stats.thirst-dt*.032);
 stats.clean=Math.max(0,stats.clean-dt*.018);
@@ -1035,58 +1078,62 @@ stats.mood=Math.max(0,stats.mood-dt*.020);
 if((saveT+=dt)>=5){saveT=0;saveStats();}
 syncHud();
 if(pet.roam&&mode==='normal'&&!bowl&&(pet.roamTimer-=dt)<=0){
-const ty=.62+Math.random()*.24,p=getHorizontalPad(ty);
-pet.ty=ty;pet.tx=p+Math.random()*Math.max(.04,1-p*2);
-pet.roamTimer=3.4+Math.random()*2.6;
+const ty=.66+Math.random()*.20,pad=getPadW(ty),mw=Math.max(W,worldW);
+const span=Math.max(10,mw-pad*2);
+// Pick an inviting world spot across the panoramic room
+let nextWx=pad+Math.random()*span;
+if(Math.abs(nextWx-pet.wx)<W*.35)nextWx=clampPetWx(pet.wx+(pet.wx>mw*.5?-W*.75:W*.75),ty);
+pet.ty=ty;pet.twx=clampPetWx(nextWx,ty);pet.didTravel=true;
+pet.roamTimer=3.8+Math.random()*2.8;
 }
 if(pet.stateTimer>0&&(pet.stateTimer-=dt)<=0&&pet.state!=='run')pet.state='idle';
 if(pet.shakeTimer>0)pet.shakeTimer=Math.max(0,pet.shakeTimer-dt);
 pet.idleClock+=dt;
-pet.tx=clampPetX(pet.tx,pet.ty);
-const dx=pet.tx-pet.x,dy=pet.ty-pet.y,dist=Math.hypot(dx,dy);
-if(dist>.006){
+pet.twx=clampPetWx(pet.twx,pet.ty);
+const dx=pet.twx-pet.wx,dy=(pet.ty-pet.y)*H,dist=Math.hypot(dx,dy);
+const hScale=Math.max(360,H)/740;
+if(dist>3.5){
 if(!pet.isMoving){pet.isMoving=true;}
-const maxSp=pet.pendingJump?.46:.30,arriveR=.22;
+const maxSp=(pet.pendingJump?225:155)*hScale;
+const arriveR=Math.max(70,W*.24);
 const decel=dist<arriveR?Math.max(.08,Math.pow(dist/arriveR,.78)):1;
 const desiredSp=maxSp*decel;
 const dvx=(dx/dist)*desiredSp,dvy=(dy/dist)*desiredSp;
 const curSp=Math.hypot(pet.vx,pet.vy);
-const steer=desiredSp>=curSp?4.2:5.8;
+const steer=desiredSp>=curSp?4.4:6.2;
 const sk=Math.min(1,dt*steer);
 pet.vx+=(dvx-pet.vx)*sk;pet.vy+=(dvy-pet.vy)*sk;
 const stepX=pet.vx*dt,stepY=pet.vy*dt,stepLen=Math.hypot(stepX,stepY);
-if(stepLen>=dist){pet.x=pet.tx;pet.y=pet.ty;}else{pet.x+=stepX;pet.y+=stepY;}
-pet.x=clampPetX(pet.x,pet.y);
+if(stepLen>=dist){pet.wx=pet.twx;pet.y=pet.ty;}
+else{pet.wx+=stepX;pet.y=clamp(pet.y+stepY/Math.max(1,H),.58,.90);}
+pet.wx=clampPetWx(pet.wx,pet.y);
 pet.speed=Math.hypot(pet.vx,pet.vy);
-if(Math.abs(dx)>.008)setFacing(dx>0?1:-1);
-const spRatio=clamp(pet.speed/maxSp,.45,1.08);
+if(Math.abs(dx)>4)pet.facing=dx>0?1:-1;
 if(pet.stateTimer<=0)pet.state='run';
-if(CFG.RUN_MODE!=='glide'){
-const fps=CFG.RUN_FPS*(.68+spRatio*.32);
-pet.runPhase=(pet.runPhase+dt*fps)%4;
-const nextFrame=(pet.runPhase|0)&3;
-if(nextFrame!==pet.runFrame){
-pet.prevRunFrame=pet.runFrame;
-pet.runFrame=nextFrame;
-pet.runFadeT=0;
-}
-}
-pet.moveBlend=Math.min(1,pet.moveBlend+dt*6);
+// Distance-driven gait progression (anti-moonwalk): gaitPhase += |pet.vx| * strideFactor * dt
+const nRun=dogRun?dogRun.frames.length:4;
+const effStride=CFG.STRIDE_FACTOR/hScale;
+const moveRate=Math.max(Math.abs(pet.vx),pet.speed*.55);
+pet.gaitPhase=(pet.gaitPhase+moveRate*effStride*dt)%nRun;
 }else{
 if(pet.isMoving){
-pet.isMoving=false;pet.x=pet.tx;pet.y=pet.ty;pet.vx=0;pet.vy=0;pet.speed=0;
+pet.isMoving=false;pet.wx=pet.twx;pet.y=pet.ty;pet.vx=0;pet.vy=0;pet.speed=0;
+if(pet.didTravel&&!bowl&&!pet.pendingJump){
+pet.didTravel=false;
+const m=getFrameMetrics(pet.y,true);
+spawnArrivalSparkles(pet.wx,pet.y*H-(m?m.drawH*.82:105),getDepth(pet.y));
+setState('purr',.9);
 }
-pet.moveBlend=Math.max(0,pet.moveBlend-dt*6);
+}
 if(pet.state==='run'&&pet.stateTimer<=0){
-pet.state='idle';pet.runPhase=0;pet.runFrame=0;pet.prevRunFrame=0;pet.runFadeT=1;
+pet.state='idle';pet.gaitPhase=0;
 }
 if(pet.pendingJump){pet.pendingJump=false;triggerJump(-350);playMeow();vibrate(15);stats.mood=Math.min(100,stats.mood+3);saveStats();}
 }
-if(pet.runFadeT<1){
-const fDur=Math.max(.001,CFG.RUN_FADE_MS/1000);
-pet.runFadeT=Math.min(1,pet.runFadeT+dt/fDur);
-}
-stepTurnFade(dt);
+// Smooth cameraX tracking: target pet.wx - viewW * 0.5 clamped to [0, max(0, worldW - viewW)]
+const maxCam=Math.max(0,worldW-W);
+const targetCam=clamp(pet.wx-W*.5,0,maxCam);
+cameraX+=(targetCam-cameraX)*(1-Math.exp(-CFG.CAM_SMOOTH*dt));
 if(pet.jumpY<0||pet.jumpVy!==0){
 pet.jumpY+=pet.jumpVy*dt;pet.jumpVy+=1100*dt;
 if(pet.jumpY>=0){pet.jumpY=pet.jumpVy=0;triggerJelly(1.14,.86);}
@@ -1095,16 +1142,16 @@ if(bowl){
 bowl.sc+=(1-bowl.sc)*Math.min(1,dt*14);
 if(bowl.bites<=0){
 if((bowl.emptyT-=dt)<=0){
-const isF=bowl.type==='food';bowl=null;setState('purr',1.2);spawnHeart(pet.x*W,pet.y*H-40);
+const isF=bowl.type==='food';bowl=null;setState('purr',1.2);spawnHeart(pet.wx,pet.y*H-40);
 if(isF)recordBehavior('feed');
 }
-}else if(dist<=.032){
-setFacing(bowl.x>pet.x?1:-1);
+}else if(dist<=16){
+pet.facing=bowl.wx>pet.wx?1:-1;
 if((eatT-=dt)<=0){
 eatT=.58;bowl.bites--;bowl.sc=1.12;triggerJelly(1.10,.90);playEat(bowl.type==='water');vibrate(12);
 const bd=getDepth(bowl.y);
-if(bowl.type==='food'){stats.hunger=Math.min(100,stats.hunger+8);spawnCrumbs(bowl.x*W,bowl.y*H,bd);}
-else{stats.thirst=Math.min(100,stats.thirst+8);pushFx({k:'ripple',x:bowl.x*W,y:bowl.y*H-44*bd,r:4*bd,maxR:26*bd,lw:1.6*bd,life:.65,max:.65});}
+if(bowl.type==='food'){stats.hunger=Math.min(100,stats.hunger+8);spawnCrumbs(bowl.wx,bowl.y*H,bd);}
+else{stats.thirst=Math.min(100,stats.thirst+8);pushFx({k:'ripple',wx:bowl.wx,y:bowl.y*H-44*bd,r:4*bd,maxR:26*bd,lw:1.6*bd,life:.65,max:.65});}
 saveStats();if(bowl.bites<=0)bowl.emptyT=.65;
 }
 }
@@ -1114,17 +1161,17 @@ rinseState.timer+=dt;playSplash(.16);
 const m=getFrameMetrics(),pH=m?m.drawH:H*.25,pW=m?m.drawW:W*.25;
 if(!rinseState.manual){
 const sw=rinseState.timer*4.2;
-rinseState.x+=(((pet.x*W+Math.sin(sw)*pW*.42)/W)-rinseState.x)*Math.min(1,dt*10);
+rinseState.wx+=((pet.wx+Math.sin(sw)*pW*.42)-rinseState.wx)*Math.min(1,dt*10);
 rinseState.y+=(((pet.y*H-pH*.48+Math.cos(sw*.5)*pH*.28)/H)-rinseState.y)*Math.min(1,dt*10);
 }
-const tx=rinseState.x*W,ty=rinseState.y*H,dp=getDepth(pet.y),sgn=pet.x>.62?-1:1;
-spawnDrops(tx+sgn*52*dp,ty-62*dp,tx,ty,3);
-const px=pet.x*W,py=pet.y*H,washR=64*dp;
+const twx=rinseState.wx,ty=rinseState.y*H,dp=getDepth(pet.y),petSx=pet.wx-cameraX,sgn=petSx>W*.62?-1:1;
+spawnDrops(twx+sgn*52*dp,ty-62*dp,twx,ty,3);
+const washR=64*dp;
 for(let i=bubbles.length-1;i>=0;i--){
-const b=bubbles[i],bx=px+b.nox*dp,by=py+b.noy*dp+pet.jumpY,d=Math.hypot(bx-tx,by-ty);
-if(d<washR){const f=1-d/washR;b.noy+=(70+80*f)*dt;b.nox+=(bx>=tx?1:-1)*28*f*dt;b.baseR-=(14+16*f)*dt;b.alpha=Math.max(0,b.alpha-1.6*dt);}
+const b=bubbles[i],bwx=pet.wx+b.nox*dp,by=pet.y*H+b.noy*dp+pet.jumpY,d=Math.hypot(bwx-twx,by-ty);
+if(d<washR){const f=1-d/washR;b.noy+=(70+80*f)*dt;b.nox+=(bwx>=twx?1:-1)*28*f*dt;b.baseR-=(14+16*f)*dt;b.alpha=Math.max(0,b.alpha-1.6*dt);}
 else{b.noy+=22*dt;b.baseR-=3.5*dt;}
-if(b.baseR<=2.2||b.alpha<=.05){bubbles.splice(i,1);pushFx({k:'dot',x:bx,y:by,vx:(Math.random()-.5)*45,vy:-25-Math.random()*30,g:160,r:2.2,col:'rgba(255,255,255,.85)',life:.25,max:.25});}
+if(b.baseR<=2.2||b.alpha<=.05){bubbles.splice(i,1);pushFx({k:'dot',wx:bwx,y:by,vx:(Math.random()-.5)*45,vy:-25-Math.random()*30,g:160,r:2.2,col:'rgba(255,255,255,.85)',life:.25,max:.25});}
 }
 if((bubbles.length===0&&rinseState.timer>=rinseState.minDur)||rinseState.timer>=rinseState.maxDur)finishRinse();
 }
@@ -1139,10 +1186,10 @@ if(!petVisual.active&&petVisual.alpha>0)petVisual.alpha=Math.max(0,petVisual.alp
 for(let i=effects.length-1;i>=0;i--){
 const e=effects[i];if((e.life-=dt)<=0){effects.splice(i,1);continue;}
 if(e.k==='heart')e.y+=e.vy*dt;
-else if(e.k==='dot'){e.x+=e.vx*dt;e.y+=e.vy*dt;e.vy+=e.g*dt;}
+else if(e.k==='dot'){e.wx+=e.vx*dt;e.y+=e.vy*dt;e.vy+=e.g*dt;}
 else if(e.k==='ripple')e.r=Math.min(e.maxR,e.r+34*dt);
 else if(e.k==='glowRipple')e.r+=(e.maxR-e.r)*Math.min(1,dt*6.8);
-else if(e.k==='dust'){e.x+=e.vx*dt;e.y+=e.vy*dt;e.vx*=Math.max(0,1-dt*3.2);e.vy*=Math.max(0,1-dt*2.4);e.r+=(e.maxR-e.r)*Math.min(1,dt*4.2);}
+else if(e.k==='sparkle'){e.wx+=e.vx*dt;e.y+=e.vy*dt;e.vx*=Math.max(0,1-dt*2.4);e.vy*=Math.max(0,1-dt*1.8);e.rot+=dt*1.8;}
 }
 }
 function drawProp(frames,idx,targetW,axF,ayF,ox=0,oy=0,fb){
@@ -1162,7 +1209,7 @@ ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,rx,0,Math.PI*2);ctx.fill();ctx.resto
 }
 function renderBowl(){
 if(!bowl)return;
-const bx=bowl.x*W,by=bowl.y*H,s=getDepth(bowl.y)*(bowl.sc||1);
+const bx=bowl.wx-cameraX,by=bowl.y*H,s=getDepth(bowl.y)*(bowl.sc||1);
 renderSoftShadow(bx,by+2*s,(bowl.type==='food'?40:44)*s,12*s,.26);
 if(bowl.type==='food'){
 drawProp(propAssets.beefBowl,clamp(4-bowl.bites,0,4),92*s,null,null,bx,by+4*s,()=>{
@@ -1192,8 +1239,8 @@ ctx.beginPath();ctx.ellipse(bx,topY,lr*1.4,lr*.45,0,0,Math.PI*2);ctx.stroke();ct
 }
 }
 function renderPet(m,override=null){
-const{f,prevF,fadeU,dp,ratio,refDrawW,isRun}=m;
-let px=pet.x*W,py=pet.y*H,totalRot=0,sx=pet.scaleX,sy=pet.scaleY,shx=0;
+const{f,dp,ratio,refDrawW,isRun,nativeDir}=m;
+let px=pet.wx-cameraX,py=pet.y*H,totalRot=0,sx=pet.scaleX,sy=pet.scaleY,shx=0;
 let shadowX=px,shadowY=py-2*dp,shadowSc=1,shadowAlpha=.30;
 if(override){
 px=override.x;py=override.y;totalRot=override.rot||0;
@@ -1201,34 +1248,24 @@ sx*=override.sx||1;sy*=override.sy||1;
 shadowX=override.shadowX;shadowY=override.shadowY;
 shadowSc=override.shadowSc;shadowAlpha=override.shadowAlpha;
 }else{
-const allowBreath=!isRun&&(pet.state==='idle'||pet.state==='purr'||(CFG.RUN_MODE==='glide'&&pet.state==='run'));
-const br=allowBreath?Math.sin(pet.idleClock*2.3)*.013:0;
+// Keep movement axis 100% level (zero hop/tilt/squash); gentle breathing only while idle
+const allowBreath=!isRun&&(pet.state==='idle'||pet.state==='purr');
+const br=allowBreath?Math.sin(pet.idleClock*2.3)*.012:0;
 sx*=1-br;sy*=1+br;
 shx=pet.shakeTimer>0?Math.sin(pet.shakeTimer*68)*8*dp*(pet.shakeTimer/.68):0;
 shadowX=px+shx*.35;shadowY=py-2*dp;
 shadowSc=pet.jumpY<0?Math.max(.55,1+pet.jumpY/260):1;
 shadowAlpha=.30*shadowSc;
 }
-renderSoftShadow(shadowX,shadowY,refDrawW*.45*shadowSc,13*dp*shadowSc,shadowAlpha);
-const drawSprite=(frame,dirSign,alpha)=>{
-if(!frame||alpha<=.01)return;
+renderSoftShadow(shadowX,shadowY,refDrawW*.44*shadowSc,13*dp*shadowSc,shadowAlpha);
+// Single-frame horizontal flip: moving left uses clean scaleX(-1), zero double-alpha ghosting
+const flipX=pet.facing*nativeDir;
 ctx.save();
-ctx.globalAlpha=alpha;
 ctx.translate(px+shx,py+(override?0:pet.jumpY));
 if(totalRot)ctx.rotate(totalRot);
-ctx.scale(-dirSign*sx,sy);
-ctx.drawImage(frame.canvas,-frame.bbox.anchorX*ratio,-frame.bbox.anchorY*ratio,frame.canvas.width*ratio,frame.canvas.height*ratio);
+ctx.scale(flipX*sx,sy);
+ctx.drawImage(f.canvas,-f.bbox.anchorX*ratio,-f.bbox.anchorY*ratio,f.canvas.width*ratio,f.canvas.height*ratio);
 ctx.restore();
-};
-if(pet.turnFadeT<1&&pet.prevFacing!==pet.facing){
-drawSprite(f,pet.prevFacing,Math.sqrt(1-pet.turnFadeT));
-drawSprite(f,pet.facing,Math.sqrt(pet.turnFadeT));
-}else if(isRun&&prevF&&fadeU<1){
-drawSprite(prevF,pet.facing,Math.sqrt(1-fadeU));
-drawSprite(f,pet.facing,Math.sqrt(fadeU));
-}else{
-drawSprite(f,pet.facing,1);
-}
 if(!override){
 for(const b of bubbles){
 ctx.save();ctx.globalAlpha=b.alpha;
@@ -1240,38 +1277,52 @@ ctx.fillStyle=`hsla(${b.hue},85%,78%,.42)`;ctx.fill();ctx.lineWidth=1.2;ctx.stro
 function renderEffects(){
 for(const e of effects){
 const a=Math.max(0,e.life/e.max);
+const sx=(e.wx!==undefined?e.wx-cameraX:e.x);
 ctx.save();ctx.globalAlpha=a;
-if(e.k==='dot'){ctx.fillStyle=e.col;ctx.beginPath();ctx.arc(e.x,e.y,e.r,0,Math.PI*2);ctx.fill();}
-else if(e.k==='dust'){
-const g=ctx.createRadialGradient(e.x,e.y,e.r*.1,e.x,e.y,e.r);
-g.addColorStop(0,'rgba(244,232,214,.55)');g.addColorStop(1,'rgba(244,232,214,0)');
-ctx.fillStyle=g;ctx.beginPath();ctx.arc(e.x,e.y,e.r,0,Math.PI*2);ctx.fill();
-}
-else if(e.k==='ripple'){ctx.strokeStyle='#fff';ctx.lineWidth=e.lw;ctx.beginPath();ctx.ellipse(e.x,e.y,e.r*1.35,e.r*.45,0,0,Math.PI*2);ctx.stroke();}
+if(e.k==='dot'){ctx.fillStyle=e.col;ctx.beginPath();ctx.arc(sx,e.y,e.r,0,Math.PI*2);ctx.fill();}
+else if(e.k==='ripple'){ctx.strokeStyle='#fff';ctx.lineWidth=e.lw;ctx.beginPath();ctx.ellipse(sx,e.y,e.r*1.35,e.r*.45,0,0,Math.PI*2);ctx.stroke();}
 else if(e.k==='glowRipple'){
 ctx.shadowColor=`rgba(${e.col},${a*.85})`;ctx.shadowBlur=12;
 ctx.strokeStyle=`rgba(${e.col},${a*.92})`;ctx.lineWidth=e.lw*(.45+a*.55);
-ctx.beginPath();ctx.arc(e.x,e.y,e.r,0,Math.PI*2);ctx.stroke();
+ctx.beginPath();ctx.arc(sx,e.y,e.r,0,Math.PI*2);ctx.stroke();
 }
-else if(e.k==='heart'){const s=e.sz*2.4;ctx.drawImage(heartStamp,e.x-s*.5,e.y-s*.5,s,s);}
+else if(e.k==='heart'){const s=e.sz*2.4;ctx.drawImage(heartStamp,sx-s*.5,e.y-s*.5,s,s);}
+else if(e.k==='sparkle'){
+const tw=Math.sin((1-a)*Math.PI),r=e.sz*(.55+.55*tw),ir=r*.24;
+ctx.translate(sx,e.y);ctx.rotate(e.rot);
+ctx.shadowColor='rgba(255,252,240,.9)';ctx.shadowBlur=8;
+ctx.fillStyle='rgba(255,255,255,.95)';
+ctx.beginPath();
+for(let j=0;j<8;j++){
+const ang=(j*Math.PI)/4,rad=(j&1)?ir:r;
+if(j===0)ctx.moveTo(Math.cos(ang)*rad,Math.sin(ang)*rad);
+else ctx.lineTo(Math.cos(ang)*rad,Math.sin(ang)*rad);
+}
+ctx.closePath();ctx.fill();
+}
 ctx.restore();
 }
 }
 function render(){
 ctx.clearRect(0,0,W,H);
 if(!bgImg||spriteFrames.length<4)return;
-if(bgCache)ctx.drawImage(bgCache,0,0,W,H);
+if(bgCache){
+const srcW=Math.min(bgCache.width,W*bgDpr);
+const srcX=clamp(cameraX*bgDpr,0,Math.max(0,bgCache.width-srcW));
+ctx.drawImage(bgCache,srcX,0,srcW,bgCache.height,0,0,W,H);
+}
 if(cuddle.active){renderCuddleScene();renderEffects();return;}
 const m=getFrameMetrics();
 if(bowl&&bowl.y<=pet.y){renderBowl();renderPet(m);}else{renderPet(m);if(bowl)renderBowl();}
 renderEffects();
 if(wand.active){
+const wsx=wand.wx-cameraX;
 ctx.save();ctx.strokeStyle='#d7ccc8';ctx.lineWidth=3;
-ctx.beginPath();ctx.moveTo(W*.95,H*.85);ctx.lineTo(wand.x*W,wand.y*H);ctx.stroke();
-ctx.font='32px sans-serif';ctx.fillText('🪶',wand.x*W-16,wand.y*H+10);ctx.restore();
+ctx.beginPath();ctx.moveTo(W*.95,H*.85);ctx.lineTo(wsx,wand.y*H);ctx.stroke();
+ctx.font='32px sans-serif';ctx.fillText('🪶',wsx-16,wand.y*H+10);ctx.restore();
 }
 if(rinseState.active){
-const tx=rinseState.x*W,ty=rinseState.y*H,dp=getDepth(pet.y),fl=pet.x>.62,sgn=fl?-1:1;
+const tx=rinseState.wx-cameraX,ty=rinseState.y*H,dp=getDepth(pet.y),fl=(pet.wx-cameraX)>W*.62,sgn=fl?-1:1;
 const nx=tx+sgn*52*dp,ny=ty-62*dp,now=performance.now();
 ctx.save();
 for(let i=0;i<7;i++){
@@ -1290,9 +1341,10 @@ ctx.restore();
 }
 if(pokeVisual){
 const p=1-pokeVisual.t/pokeVisual.max,a=p<.65?1:Math.max(0,1-(p-.65)/.35),jab=Math.sin(Math.min(1,p/.35)*Math.PI)*12;
+const psx=pokeVisual.wx-cameraX;
 ctx.save();ctx.strokeStyle=`rgba(255,245,225,${a*.85})`;ctx.lineWidth=2.4;
-ctx.beginPath();ctx.arc(pokeVisual.x,pokeVisual.y,10+p*38,0,Math.PI*2);ctx.stroke();
-ctx.globalAlpha=a;ctx.translate(pokeVisual.x-jab*.5,pokeVisual.y+jab*.6);ctx.rotate(-.14+p*.16);
+ctx.beginPath();ctx.arc(psx,pokeVisual.y,10+p*38,0,Math.PI*2);ctx.stroke();
+ctx.globalAlpha=a;ctx.translate(psx-jab*.5,pokeVisual.y+jab*.6);ctx.rotate(-.14+p*.16);
 drawProp(propAssets.poke,0,78,.08,.62,0,0,()=>{
 ctx.fillStyle='#f7c59f';ctx.strokeStyle='#c98a63';ctx.lineWidth=2;
 ctx.beginPath();ctx.roundRect(0,-8,44,15,7.5);ctx.fill();ctx.stroke();
@@ -1301,8 +1353,9 @@ ctx.beginPath();ctx.arc(36,4,14,0,Math.PI*2);ctx.fill();ctx.stroke();
 ctx.restore();
 }
 if(petVisual.alpha>.01){
+const psx=petVisual.wx-cameraX;
 ctx.save();ctx.globalAlpha=petVisual.alpha;
-ctx.translate(petVisual.x,petVisual.y+Math.sin(petVisual.phase)*3.5);ctx.rotate(petVisual.tilt);
+ctx.translate(psx,petVisual.y+Math.sin(petVisual.phase)*3.5);ctx.rotate(petVisual.tilt);
 drawProp(propAssets.pet,0,86,.44,.54,0,0,()=>{
 ctx.fillStyle='#f7c59f';ctx.strokeStyle='#c98a63';ctx.lineWidth=2;
 for(let i=-2;i<=1;i++){ctx.beginPath();ctx.roundRect(-24+i*3,-10+i*7,26,7,3.5);ctx.fill();ctx.stroke();}
@@ -1316,7 +1369,7 @@ const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
 update(dt);render();requestAnimationFrame(loop);
 });
 const loadingScreen=$('loading-screen'),loadingText=$('loading-text');
-let loadedCount=0,primaryPetUrl='',taskRunning=false;
+let loadedCount=0,totalInit=3,primaryPetUrl='',taskRunning=false;
 const loadedUrls=new Set(),errorLogs=[],taskQueue=[];
 function enqueueTask(fn){
 taskQueue.push(fn);
@@ -1361,7 +1414,7 @@ return null;
 async function loadFirst(list,maxSide=0,count=true){
 for(const src of list){
 const r=await fetchImg(src,maxSide,count);
-if(r){if(count){loadedCount++;loadingText.textContent=`正在開啟鹿角小屋 (${loadedCount}/2)...`;}return r;}
+if(r){if(count){loadedCount++;loadingText.textContent=`正在開啟鹿角小屋 (${Math.min(loadedCount,totalInit)}/${totalInit})...`;}return r;}
 }
 return null;
 }
@@ -1370,7 +1423,8 @@ if(typeof requestIdleCallback==='function')setTimeout(()=>requestIdleCallback(fn
 else setTimeout(fn,delay);
 }
 function startLazyLoad(){
-// Wave 1: 4-frame running gait sheet
+// Wave 1: Fallback legacy 4-frame sheet only if v2.4.0 strip didn't load
+if(!dogRun){
 scheduleIdle(()=>{
 loadFirst(CFG.RUN_DOG,0,false).then(r=>{
 if(r)enqueueTask(()=>{
@@ -1382,7 +1436,8 @@ dogRun={frames:fs,w:Math.max(...fs.map(f=>f.bbox.w)),h:Math.max(...fs.map(f=>f.b
 });
 });
 },50);
-// Wave 2: Interactive props & extra pet sheets
+}
+// Wave 2: Interactive props & optional extra pet sheets
 scheduleIdle(()=>{
 for(const s of CFG.PROPS){
 loadFirst([`./${s.b}.webp`,`./${s.b}.png`],0,false).then(r=>{
@@ -1392,19 +1447,38 @@ if(r)enqueueTask(()=>{propAssets[s.k]=processGridSheet(r.img,s.c,s.r,CFG.TOL,s.m
 for(const grp of CFG.EXTRA_PETS){
 if(grp.includes(primaryPetUrl))continue;
 loadFirst(grp,0,false).then(r=>{
-if(r){allSheets.push({img:r.img,isDog:/dog/i.test(r.url)});if(allSheets.length>1)$('btn-switch').style.display='flex';}
+if(r){allSheets.push({img:r.img,isDog:/dog/i.test(r.url),isV2:false});if(allSheets.length>1)$('btn-switch').style.display='flex';}
 });
 }
-},180);
+},160);
 // Wave 3: 4 MP3 audio files non-blocking
-scheduleIdle(()=>{probeOptionalMedia();},320);
+scheduleIdle(()=>{probeOptionalMedia();},300);
 }
-Promise.all([loadFirst(CFG.BG,0,true),loadFirst(CFG.PETS,0,true)]).then(([r1,r2])=>{
-if(r1)bgImg=r1.img;
-if(r2){allSheets.push({img:r2.img,isDog:/dog/i.test(r2.url)});primaryPetUrl=r2.url;}
+Promise.all([
+loadFirst(CFG.BG,0,true),
+loadFirst(CFG.IDLE_V2,0,true).then(r=>r||loadFirst(CFG.PETS,0,true)),
+loadFirst(CFG.RUN_STRIP,0,true)
+]).then(([rBg,rPet,rStrip])=>{
+if(rBg)bgImg=rBg.img;
+if(rPet){
+const isV2=/dog_idle_v2/i.test(rPet.url);
+allSheets.push({img:rPet.img,isDog:/dog/i.test(rPet.url),isV2});
+primaryPetUrl=rPet.url;
+}
+if(rStrip){
+const fs=sliceAlignedStrip(rStrip.img,8,368/384);
+rStrip.img?.close?.();
+if(fs.length===8&&fs.every(f=>f.bbox.w>16&&f.bbox.h>16)){
+dogRun={frames:fs,w:Math.max(...fs.map(f=>f.bbox.w)),h:Math.max(...fs.map(f=>f.bbox.h))};
+}
+}
 if(bgImg&&allSheets.length>0){
 rebuildBgCache(true);spriteFrames=getOrProcessSheet(0);
-petReady=true;pet.x=clampPetX(pet.x,pet.y);pet.tx=clampPetX(pet.tx,pet.ty);
+// Start dog on the cozy pink floral rug (left-center of the panoramic room)
+pet.wx=clampPetWx(worldW*.25,pet.y);
+pet.twx=pet.wx;
+cameraX=clamp(pet.wx-W*.5,0,Math.max(0,worldW-W));
+petReady=true;
 render();
 loadingScreen.classList.add('hidden');
 requestAnimationFrame(startLazyLoad);
