@@ -95,7 +95,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 </div>
 <div id="install-modal" class="fc">
 <div class="mc">
-<h3><span>📲 安裝「鹿角小屋」</span><span style="font-size:11px;color:#8c6e54">v2.5.0</span></h3>
+<h3><span>📲 安裝「鹿角小屋」</span><span style="font-size:11px;color:#8c6e54">v2.6.0</span></h3>
 <div id="diag-info" class="db">正在檢查離線與媒體狀態...</div>
 <div style="font-size:12px;color:#5a4230"><b>Brave / Chrome 安裝：</b><br>點瀏覽器選單 <b>⋮</b> →「<b>安裝應用程式</b>」即可全螢幕離線啟動；更新後若畫面異常請點下方清快取。</div>
 <div class="ma"><button id="btn-force-refresh" class="mb s" type="button">🔄 清快取更新</button><button id="btn-close-modal" class="mb p" type="button">知道了</button></div>
@@ -127,7 +127,7 @@ const POKE_MAX_MOVE_PX = 12;    // 判定為「戳狗」的最大滑動距離上
 const MAX_DT           = 0.05;  // 單幀最大時間步長 (s)，防背景切換回來瞬移或數值暴扣
 
 const CFG={
-  VER:'2.5.0',
+  VER:'2.6.0',
   SAVE_KEY:'antler_house_pet_v2',
   LEGACY_KEY:'doll_house_pet_v1', // 僅供舊版單向遷移讀取，寫入一律使用 SAVE_KEY
   PROP_TOL:22,
@@ -138,6 +138,12 @@ const CFG={
   DOG_POKE:'./dog_poke_v2.webp',
   DOG_REST:'./dog_rest_v2.webp',
   DOG_PET:'./dog_pet_v2.webp',
+  MOMENT:{
+    back:'./moment_person_back.webp',
+    armRight:'./moment_arm_right.webp',
+    handLeft:'./moment_hand_left.webp',
+    dogHug:'./dog_hug_v2.webp'
+  },
   PROPS:[
     {k:'poke',u:'./hand_poke.webp',c:1,r:1,m:512},
     {k:'pet',u:'./hand_pet.webp',c:1,r:1,m:512},
@@ -173,12 +179,13 @@ async function openInstallDiag(){
   const[icOk,mfOk]=await Promise.all([checkUrlOk('./icon-192.webp'),checkUrlOk('./manifest.json')]);
   const vvH=visualViewport?Math.round(visualViewport.height):innerHeight;
   const poseCnt=['idle','rest','poke','pet'].filter(k=>!!dogSprites[k]).length;
+  const momCnt=['back','armRight','handLeft','dogHug'].filter(k=>!!momentAssets[k]).length;
   diagInfo.innerHTML=
     `版本：<b>v${CFG.VER}</b>（已生效）<br>`+
     `離線引擎：${swOk?'✅ 已接管':'⏳ 剛註冊（請重整一次）'}<br>`+
     `清單 / 圖示：${mfOk&&icOk?'✅ 正常':'❌ 缺 manifest 或 icon-192'}<br>`+
     `全景世界：${Math.round(worldW)}×${Math.round(H)}px ｜ 步態：${dogRun?`✅ ${dogRun.frames.length}幀`:'⏳ 未載入'}<br>`+
-    `互動姿態：${poseCnt}/4（狀態：${pet.state}）<br>`+
+    `互動姿態：${poseCnt}/4（狀態：${pet.state}）｜ 抱抱層：${momCnt}/4<br>`+
     `實錄音效：${audioLoaded}/4 ｜ 可視視窗：${Math.round(W)}×${Math.round(H)}px（vv:${vvH}px）`;
 }
 btnInstall.addEventListener('click',async()=>{
@@ -343,10 +350,17 @@ function playKiss(){
   clearTimeout(kissTm);
   kissTm=setTimeout(()=>{if(!isMuted&&!document.hidden)playTone({type:'triangle',f0:660,f1:990,dur:.18,peak:.065,atk:.01});},55);
 }
+function playCatchSoft(){
+  if(isMuted)return;unlockAudio();if(!audioCtx)return;
+  const t=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.type='sine';o.frequency.setValueAtTime(165,t);o.frequency.exponentialRampToValueAtTime(72,t+.16);
+  g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.14,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.18);
+  o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+.19);
+}
 function playPat(n=1){
   if(isMuted)return;unlockAudio();if(!audioCtx)return;
   const t=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();
-  o.type='sine';o.frequency.setValueAtTime(138+(n-1)*10,t);o.frequency.exponentialRampToValueAtTime(56,t+.13);
+  o.type='sine';o.frequency.setValueAtTime(142+(n-1)*18,t);o.frequency.exponentialRampToValueAtTime(62+(n-1)*6,t+.13);
   g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.19,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+.14);
   o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+.15);
   if(splashBuf){
@@ -558,21 +572,98 @@ function saveStats(){
   }catch{}
 }
 
-// ===== 7. #btn-moment 透明輪廓人抱狗親鼻＋拍屁股 3 下（保留 dog_idle_v2.webp） =====
+// ===== 7. #btn-moment 透明白線女主人抱狗親鼻＋左手拍屁股 3 下（v2.6.0） =====
 const btnMoment=$('btn-moment');
-const CUDDLE_DUR=5.30,PAT_TIMES=[2.45,3.00,3.55];
+const MOMENT_CONFIG={
+  DUR_MS:5800,
+  aspect:480/1020,                                // 統一白線人影父座標系畫布比例（嚴禁鏡像）
+  dogChestAnchor:{x:0.622,y:0.348,h:0.428},       // 抱起中 dog_hug_v2 胸口中心與相對高度
+  dogNoseOffset:{x:0.525,y:0.244},                // 親吻瞬間紅鼻愛心與白星生成點
+  patHitOffset:{x:0.695,y:0.422},                 // 左手拍擊狗臀部白光弧線與小愛心生成點
+  leftElbowPivot:{x:0.8543,y:0.3794},             // 畫面右側左手腕／袖口旋轉支點
+  leanPivot:{x:0.44,y:0.86},                      // 親吻時全身微傾支點（腳踝偏中，不硬切脖子）
+  dimColor:[36,26,18,0.34],                       // 防吃色暖深棕壓暗罩 RGBA
+  t:{
+    fadeInEnd:550,                                // 段 1：0.00–0.55s 喚狗淡入（含 0.18s 驚喜抬頭）
+    jumpEnd:1250,                                 // 段 2：0.55–1.25s 短跑靠近＋拋物線撲進懷裡
+    catchEnd:1800,                                // 段 3：1.25–1.80s 接住緩衝微沉 5.5px
+    kissEnd:2550,                                 // 段 4：1.80–2.55s 親狗一下（2.10s 親吻峰值）
+    kissPeak:2100,
+    patEnd:4350,                                  // 段 5：2.55–4.35s 左手輕拍屁股 3 下
+    patHits:[2800,3350,3900],                     // 3 下精準拍擊時間點（間隔 550ms）
+    patLiftMs:140,                                // 微抬 0.14s
+    patPressMs:100,                               // 拍貼臀部 0.10s
+    patBackMs:250,                                // 回彈 0.25s
+    putDownEnd:5200,                              // 段 6：4.35–5.20s 雙臂微開淡出，反向拋物線放下
+    end:5800                                      // 段 7：5.20–5.80s 淡出結算，心情 +8
+  }
+};
+const momentAssets={back:null,armRight:null,handLeft:null,dogHug:null};
+let momentLoadPromise=null,momentLoading=false;
+function ensureMomentAssets(){
+  if(momentAssets.back&&momentAssets.armRight&&momentAssets.handLeft&&momentAssets.dogHug)return Promise.resolve(true);
+  if(momentLoadPromise)return momentLoadPromise;
+  momentLoadPromise=(async()=>{
+    const keys=['back','armRight','handLeft','dogHug'];
+    // 背景預載同時透過 SWR 寫入 Cache Storage 供離線秒開
+    const res=await Promise.all(keys.map(k=>momentAssets[k]?Promise.resolve(momentAssets[k]):fetchImg(CFG.MOMENT[k],false,false)));
+    keys.forEach((k,i)=>{if(res[i])momentAssets[k]=res[i];});
+    const ok=!!momentAssets.back;
+    if(!ok)momentLoadPromise=null;
+    return ok;
+  })();
+  return momentLoadPromise;
+}
 const cuddle={
-  active:false,t:0,startWx:0,startY:.76,
-  kissDone:false,patCount:0,landDone:false,
-  patRecoil:0,patRecoilV:0
+  active:false,t:0,startWx:0,startY:.78,launchPx:0,needRun:false,
+  takeoffDone:false,catchDone:false,kissDone:false,patCount:0,
+  landDone:false,endSparkDone:false,patJiggle:0,landCushion:0,gaitPhase:0
 };
 const lerp=(a,b,t)=>a+(b-a)*t;
 const seg=(t,a,b)=>clamp((t-a)/(b-a),0,1);
 const eOut=x=>1-Math.pow(1-x,3);
+const eIn=x=>x*x*x;
 const eIO=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
 const eSine=x=>.5-.5*Math.cos(Math.PI*x);
-function startCuddle(){
-  if(cuddle.active||!dogSprites.idle)return;
+function computeMomentRect(){
+  const hudTopEl=$('hud-top'),hudBotEl=$('hud-bottom');
+  const appRect=appEl.getBoundingClientRect();
+  const topB=hudTopEl?hudTopEl.getBoundingClientRect().bottom-appRect.top:92;
+  const botT=hudBotEl?hudBotEl.getBoundingClientRect().top-appRect.top:H-94;
+  const safeTop=Math.max(82,topB)+14;
+  const safeBot=Math.min(H-78,botT)-14;
+  const availH=Math.max(220,safeBot-safeTop);
+  const availW=Math.max(170,W-24);
+  const ph=Math.min(availH,availW/MOMENT_CONFIG.aspect);
+  const pw=ph*MOMENT_CONFIG.aspect;
+  const px=clamp(W*.48-pw*.5,12,Math.max(12,W-pw-12));
+  const py=safeTop+(availH-ph)*.56;
+  return{x:px,y:py,w:pw,h:ph};
+}
+function momentPtToScreen(pt,rect,leanRad,dipY){
+  const lx=rect.x+pt.x*rect.w,ly=rect.y+pt.y*rect.h+dipY;
+  if(!leanRad)return{x:lx,y:ly};
+  const px=rect.x+MOMENT_CONFIG.leanPivot.x*rect.w,py=rect.y+MOMENT_CONFIG.leanPivot.y*rect.h+dipY;
+  const c=Math.cos(leanRad),s=Math.sin(leanRad),dx=lx-px,dy=ly-py;
+  return{x:px+dx*c-dy*s,y:py+dx*s+dy*c};
+}
+function spawnDustPuff(wx,py,dp=1){
+  pushFx({k:'dust',wx,y:py-2*dp,r:8*dp,maxR:34*dp,life:.42,max:.42});
+  for(let i=0;i<5;i++){
+    const dir=(i-2)*.48+(Math.random()-.5)*.2;
+    pushFx({k:'dot',wx:wx+dir*24*dp,y:py-3*dp,vx:dir*68*dp,vy:-(18+Math.random()*28)*dp,g:95,r:(2.4+Math.random()*1.8)*dp,col:'rgba(246,236,222,.78)',life:.40,max:.40});
+  }
+}
+async function startCuddle(){
+  if(cuddle.active||momentActive||momentLoading||!dogSprites.idle)return;
+  momentLoading=true;
+  btnMoment.classList.add('playing');
+  const ready=await ensureMomentAssets();
+  momentLoading=false;
+  if(!ready||document.hidden){
+    btnMoment.classList.remove('playing');
+    return;
+  }
   bowl=null;pokeVisual=null;
   if(mode!=='normal')setMode('normal');
   rinseState.active=rinseState.manual=false;bubbles.length=0;wand.active=false;
@@ -580,22 +671,29 @@ function startCuddle(){
   pet.vx=pet.vy=pet.speed=0;pet.isMoving=false;pet.didTravel=false;
   pet.jumpY=pet.jumpVy=0;pet.pendingJump=false;pet.shakeTimer=0;
   pet.pokeTimer=0;pet.pokeKick=0;pet.petTimer=0;pet.petHolding=false;pet.bathPurrTimer=0;pet.idleTransitTimer=0;
-  pet.twx=pet.wx;pet.ty=pet.y;pet.facing=-1;pet.state='moment';
+  pet.twx=pet.wx;pet.ty=pet.y;pet.state='moment';
+  const rect=computeMomentRect();
+  const startPx=clamp(pet.wx-cameraX,W*.14,W*.86);
+  const launchPx=clamp(rect.x+rect.w*.56,W*.22,W*.80);
+  // 面向人影位置
+  pet.facing=(rect.x+rect.w*.45)>=startPx?1:-1;
   cuddle.active=true;cuddle.t=0;cuddle.startWx=pet.wx;cuddle.startY=pet.y;
-  cuddle.kissDone=false;cuddle.patCount=0;cuddle.landDone=false;
-  cuddle.patRecoil=0;cuddle.patRecoilV=0;
+  cuddle.launchPx=launchPx;cuddle.needRun=Math.abs(launchPx-startPx)>36;
+  cuddle.takeoffDone=false;cuddle.catchDone=false;cuddle.kissDone=false;cuddle.patCount=0;
+  cuddle.landDone=false;cuddle.endSparkDone=false;cuddle.patJiggle=0;cuddle.landCushion=0;cuddle.gaitPhase=0;
   momentActive=true;
   btnMoment.classList.remove('ready');btnMoment.classList.add('playing');
   vibrate(12);
 }
 function finishCuddle(interrupted=false){
-  if(!cuddle.active&&!momentActive)return;
+  if(!cuddle.active&&!momentActive&&!momentLoading)return;
   clearTimeout(kissTm);
-  cuddle.active=false;momentActive=false;
+  cuddle.active=false;momentActive=false;momentLoading=false;
   btnMoment.classList.remove('playing');
   resetPtr();
   pet.wx=clampPetWx(cuddle.startWx,cuddle.startY);pet.y=cuddle.startY;pet.twx=pet.wx;pet.ty=pet.y;
   pet.vx=pet.vy=pet.speed=0;pet.isMoving=false;pet.didTravel=false;
+  pet.scaleX=pet.scaleY=1;pet.velScaleX=pet.velScaleY=0;
   pet.idleTransitTimer=IDLE_TO_REST_MS/1000;
   if(!interrupted){
     stats.mood=clamp(stats.mood+8,0,100);
@@ -607,246 +705,271 @@ function finishCuddle(interrupted=false){
   pet.state=resolvePetState();
   lastT=performance.now();
 }
-function computeCuddlePose(t){
-  const startPx=clamp(cuddle.startWx-cameraX,W*.16,W*.84),startPy=cuddle.startY*H;
-  const dpStart=getDepth(cuddle.startY);
-  const usePurr=cuddle.kissDone;
-  const m=getFrameMetrics(cuddle.startY,'idle');
-  if(!m)return null;
-  const{drawW,drawH}=m;
-  const headR=clamp(Math.min(W*.096,H*.055),27,42);
-  const minTop=Math.max(118,H*.185);
-  const minHoldY=minTop+drawH*.76+headR*2.48;
-  const holdX=W*.50;
-  const holdY=clamp(H*.615,minHoldY,H*.685);
-  const fadeIn=eOut(seg(t,0,.42));
-  const fadeOut=1-eIO(seg(t,4.80,CUDDLE_DUR));
-  const alpha=fadeIn*fadeOut;
-  const liftUp=eOut(seg(t,.38,1.10));
-  const liftDown=1-eIO(seg(t,4.05,4.72));
-  const lift=t<4.05?liftUp:liftDown;
-  const liftElastic=Math.sin(seg(t,.38,1.10)*Math.PI)*7.5;
-  let bend=0;
-  if(t<.45)bend=lerp(.35,1,eIO(seg(t,0,.45)));
-  else if(t<1.10)bend=1-eIO(seg(t,.45,1.10));
-  else if(t>=4.05&&t<4.72)bend=lerp(0,.85,eIO(seg(t,4.05,4.72)));
-  else if(t>=4.72)bend=lerp(.85,.15,eIO(seg(t,4.72,CUDDLE_DUR)));
+function computeMomentState(tMs){
+  const T=MOMENT_CONFIG.t;
+  const rect=computeMomentRect();
+  const fadeIn=eOut(seg(tMs,0,T.fadeInEnd));
+  const fadeOut=1-eIO(seg(tMs,T.putDownEnd,T.end));
+  const personAlpha=fadeIn*fadeOut;
+  const dimAlpha=personAlpha;
+  const entryScale=lerp(.96,1,fadeIn);
+  // 段 3：接住緩衝微沉 5.5px 後柔和回彈
+  let dipY=0;
+  if(tMs>=T.jumpEnd&&tMs<T.catchEnd){
+    const u=seg(tMs,T.jumpEnd,T.catchEnd);
+    dipY=Math.sin(u*Math.PI)*Math.exp(-u*1.65)*6.8;
+  }
+  // 段 4：親狗一下，人影整體微傾約 3.0°（0.0524 rad）
   let kissAmt=0;
-  if(t>=1.10&&t<1.52)kissAmt=eIO(seg(t,1.10,1.52));
-  else if(t>=1.52&&t<1.72)kissAmt=1;
-  else if(t>=1.72&&t<2.10)kissAmt=1-eIO(seg(t,1.72,2.10));
-  let patStage=0;
-  if(t>=2.10&&t<2.38)patStage=eIO(seg(t,2.10,2.38));
-  else if(t>=2.38&&t<3.74)patStage=1;
-  else if(t>=3.74&&t<4.05)patStage=1-eIO(seg(t,3.74,4.05));
-  const rec=cuddle.patRecoil;
-  const sway=Math.sin(t*2.7)*2.4*lift;
-  const dogX=lerp(startPx,holdX,lift)-patStage*Math.min(W*.045,drawW*.11)-rec*4.5;
-  const dogY=lerp(startPy,holdY,lift)-liftElastic+sway+rec*3.5;
-  const dogRot=kissAmt*.055-patStage*.145-rec*.075;
-  const cosR=Math.cos(dogRot),sinR=Math.sin(dogRot);
-  const nLx=-drawW*(usePurr?.24:.26),nLy=-drawH*(usePurr?.54:.50);
-  const noseX=dogX+nLx*cosR-nLy*sinR,noseY=dogY+nLx*sinR+nLy*cosR;
-  const bLx=drawW*.30,bLy=-drawH*.34;
-  const buttX=dogX+bLx*cosR-bLy*sinR,buttY=dogY+bLx*sinR+bLy*cosR;
-  const pCx=clamp(lerp(startPx,holdX+drawW*.04,lift)+patStage*drawW*.06,W*.28,W*.72);
-  let shY=lerp(holdY-drawH*.76,startPy-drawH*.80,bend*.62)-(1-alpha)*14;
-  shY=Math.max(shY,minTop+headR*2.44);
-  const shW=headR*1.62;
-  const baseHeadX=pCx,baseHeadY=shY-headR*1.44;
-  const kissHeadX=noseX+headR*.62,kissHeadY=noseY-headR*.58;
-  const headX=lerp(baseHeadX,kissHeadX,kissAmt);
-  const headY=Math.max(minTop+headR,lerp(baseHeadY,kissHeadY,kissAmt)+bend*headR*.26);
-  const headTilt=-kissAmt*.34+bend*.08-patStage*.08;
-  const reachA=eIO(seg(t,.06,.44));
-  const releaseE=eIO(seg(t,4.76,CUDDLE_DUR));
-  const lShX=pCx-shW,lShY=shY+headR*.15;
-  const lHoldX=dogX-drawW*(.10-.07*patStage),lHoldY=dogY-drawH*(.23+.03*patStage);
-  const lHandX=lerp(lerp(dogX-drawW*.66,lHoldX,reachA),dogX-drawW*.62,releaseE);
-  const lHandY=lerp(lerp(dogY-drawH*.55,lHoldY,reachA),dogY-drawH*.50,releaseE);
-  const lElX=Math.max(18,Math.min(lShX,lHandX)-headR*(.48-.12*patStage));
-  const lElY=(lShY+lHandY)*.53+headR*.28;
-  const lHandAng=lerp(.25,-.18,lift)+patStage*.12;
-  const rShX=pCx+shW,rShY=shY+headR*.15;
-  const rCupX=dogX+drawW*.27,rCupY=dogY-drawH*.26;
-  let rHandX=lerp(lerp(dogX+drawW*.66,rCupX,reachA),dogX+drawW*.62,releaseE);
-  let rHandY=lerp(lerp(dogY-drawH*.55,rCupY,reachA),dogY-drawH*.50,releaseE);
-  let rHandAng=lerp(-.25,.20,lift),rHandMode='cup',patPress=0;
-  if(patStage>.001){
-    let patLift=0;
-    for(let i=0;i<PAT_TIMES.length;i++){
-      const dtP=t-PAT_TIMES[i];
-      if(dtP>=-.27&&dtP<.28){
-        if(dtP<-.08)patLift=eSine((dtP+.27)/.19);
-        else if(dtP<0){const u=(dtP+.08)/.08;patLift=1-u*u;}
-        else if(dtP<.10){patPress=Math.sin((dtP/.10)*Math.PI);patLift=-.08*patPress;}
-        else{patLift=i<2?eSine((dtP-.10)/.18)*.42:0;}
+  if(tMs>=T.catchEnd&&tMs<T.kissPeak)kissAmt=eIO(seg(tMs,T.catchEnd,T.kissPeak));
+  else if(tMs>=T.kissPeak&&tMs<T.kissPeak+120)kissAmt=1;
+  else if(tMs>=T.kissPeak+120&&tMs<T.kissEnd)kissAmt=1-eIO(seg(tMs,T.kissPeak+120,T.kissEnd));
+  const bodyLeanRad=kissAmt*(3.0*Math.PI/180);
+  // 前層雙臂淡入（段 2 末）與微開淡出（段 6 初）
+  const armsIn=eOut(seg(tMs,T.jumpEnd-180,T.jumpEnd));
+  const armsOut=1-eIO(seg(tMs,T.patEnd,T.patEnd+280));
+  const armsAlpha=armsIn*armsOut*personAlpha;
+  const armsPart=eIO(seg(tMs,T.patEnd,T.patEnd+280))*5;
+  // 段 5：左手繞 leftElbowPivot 拍屁股 3 下（微抬 0.14s -> 拍貼 0.10s -> 回彈 0.25s）
+  let leftHandRot=0,leftHandPress=0;
+  if(tMs>=T.kissEnd&&tMs<=T.patEnd+120){
+    for(const hit of T.patHits){
+      const d=tMs-hit;
+      if(d>=-T.patLiftMs&&d<=T.patPressMs+T.patBackMs){
+        if(d<0){
+          // 微抬 0.14s：先抬高至 +13°（順時針，指尖向上離開臀部）再下壓至 0°
+          const u=(d+T.patLiftMs)/T.patLiftMs;
+          const liftCurve=u<.65?eSine(u/.65):1-eIn((u-.65)/.35);
+          leftHandRot=liftCurve*(13.0*Math.PI/180);
+        }else if(d<=T.patPressMs){
+          // 拍貼臀部 0.10s：微壓 -3.5°
+          const p=Math.sin((d/T.patPressMs)*Math.PI);
+          leftHandRot=-p*(3.5*Math.PI/180);
+          leftHandPress=p;
+        }else{
+          // 回彈 0.25s：輕微回彈歸零
+          const u=(d-T.patPressMs)/T.patBackMs;
+          leftHandRot=Math.sin(u*Math.PI)*(2.2*Math.PI/180)*(1-u);
+        }
         break;
       }
     }
-    const pApexX=Math.min(W-28,buttX+headR*1.28),pApexY=Math.max(minTop+headR,buttY-headR*1.12);
-    const pHitX=buttX+headR*.10-patPress*5,pHitY=buttY-headR*.06+patPress*4;
-    const pTargetX=lerp(pHitX,pApexX,Math.max(0,patLift));
-    const pTargetY=lerp(pHitY,pApexY,Math.max(0,patLift));
-    rHandX=lerp(rCupX,pTargetX,patStage);
-    rHandY=lerp(rCupY,pTargetY,patStage);
-    rHandAng=lerp(.20,lerp(.32,-.44,Math.max(0,patLift)),patStage);
-    if(patStage>.32)rHandMode='pat';
   }
-  const rElX=Math.min(W-18,Math.max(rShX,rHandX)+headR*(.46+.16*patStage));
-  const rElY=(rShY+rHandY)*.52+headR*(.24-.22*patStage);
-  const shadowSc=lerp(1,.36,lift),shadowAlpha=lerp(.30,.09,lift);
-  const liftSy=1+Math.sin(seg(t,.38,1.10)*Math.PI)*.055,liftSx=1/Math.sqrt(liftSy);
-  return{
-    m,dp:dpStart,alpha,headR,pCx,shY,shW,headX,headY,headTilt,
-    lShX,lShY,lElX,lElY,lHandX,lHandY,lHandAng,
-    rShX,rShY,rElX,rElY,rHandX,rHandY,rHandAng,rHandMode,patPress,
-    noseX,noseY,buttX,buttY,
-    petOverride:{x:dogX,y:dogY,rot:dogRot,sx:liftSx,sy:liftSy,shadowX:startPx,shadowY:startPy-2*dpStart,shadowSc,shadowAlpha}
-  };
+  return{rect,personAlpha,dimAlpha,entryScale,dipY,kissAmt,bodyLeanRad,armsAlpha,armsPart,leftHandRot,leftHandPress};
 }
 function updateCuddle(dt){
   try{
     cuddle.t+=dt;
-    cuddle.patRecoilV+=(-cuddle.patRecoil*190-cuddle.patRecoilV*14)*dt;
-    cuddle.patRecoil+=cuddle.patRecoilV*dt;
-    const pose=computeCuddlePose(cuddle.t);
-    if(!pose){finishCuddle(true);return;}
-    if(!cuddle.kissDone&&cuddle.t>=1.52){
-      cuddle.kissDone=true;
-      triggerJelly(1.12,.90);
-      playKiss();vibrate([14,30,18]);
-      spawnGlowRipple(pose.noseX+cameraX,pose.noseY,42*pose.dp,'255,204,222',2.8,.62);
-      for(let i=0;i<5;i++)spawnHeart(pose.noseX+cameraX+(Math.random()-.5)*26,pose.noseY-6-Math.random()*14);
+    const tMs=cuddle.t*1000,T=MOMENT_CONFIG.t;
+    cuddle.patJiggle=Math.max(0,cuddle.patJiggle-dt*4.8);
+    cuddle.landCushion=Math.max(0,cuddle.landCushion-dt*4.5);
+    if(cuddle.needRun&&tMs>=T.fadeInEnd&&tMs<T.fadeInEnd+240){
+      const nRun=dogRun?dogRun.frames.length:8;
+      cuddle.gaitPhase=(cuddle.gaitPhase+dt*13)%nRun;
     }
-    while(cuddle.patCount<PAT_TIMES.length&&cuddle.t>=PAT_TIMES[cuddle.patCount]){
-      cuddle.patCount++;
-      triggerJelly(.92,1.08);
-      cuddle.patRecoil=1;cuddle.patRecoilV=0;
-      playPat(cuddle.patCount);
-      if(cuddle.patCount===3)playPurr();
-      vibrate(16);
-      spawnGlowRipple(pose.buttX+cameraX,pose.buttY,38*pose.dp,'255,222,232',2.5,.52);
-      for(let i=0;i<2+(cuddle.patCount===3?1:0);i++)spawnHeart(pose.buttX+cameraX+(Math.random()-.5)*22,pose.buttY-8);
-      for(let i=0;i<5;i++){
-        const a=-Math.PI*(.15+Math.random()*.7),sp=35+Math.random()*55;
-        pushFx({k:'dot',wx:pose.buttX+cameraX,y:pose.buttY,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-18,g:140,r:2.1+Math.random()*1.4,col:'rgba(255,244,228,.92)',life:.42,max:.42});
+    const st=computeMomentState(tMs);
+    const startPx=clamp(cuddle.startWx-cameraX,W*.14,W*.86),startPy=cuddle.startY*H,dp=getDepth(cuddle.startY);
+    const jumpStartMs=cuddle.needRun?T.fadeInEnd+220:T.fadeInEnd;
+    // 段 2 起跳小揚塵
+    if(!cuddle.takeoffDone&&tMs>=jumpStartMs){
+      cuddle.takeoffDone=true;
+      spawnDustPuff((cuddle.needRun?cuddle.launchPx:startPx)+cameraX,startPy,dp);
+    }
+    // 段 3 接住緩衝音效與震動
+    if(!cuddle.catchDone&&tMs>=T.jumpEnd){
+      cuddle.catchDone=true;
+      playCatchSoft();vibrate(15);
+    }
+    // 段 4 親吻瞬間：dogNoseOffset 冒粉紅主愛心＋白星閃光＋親吻音
+    if(!cuddle.kissDone&&tMs>=T.kissPeak){
+      cuddle.kissDone=true;
+      const np=momentPtToScreen(MOMENT_CONFIG.dogNoseOffset,st.rect,st.bodyLeanRad,st.dipY);
+      playKiss();vibrate(12);
+      spawnGlowRipple(np.x+cameraX,np.y,36,'255,196,218',2.6,.60);
+      pushFx({k:'heart',wx:np.x+cameraX,y:np.y-8,vy:-42,life:1.25,max:1.25,sz:24});
+      for(let i=0;i<4;i++){
+        const a=(Math.PI*2*i)/4+.35,rad=18+Math.random()*14;
+        pushFx({k:'sparkle',wx:np.x+cameraX+Math.cos(a)*rad,y:np.y+Math.sin(a)*rad-6,vx:Math.cos(a)*16,vy:-(14+Math.random()*16),sz:7+Math.random()*4,rot:Math.random()*Math.PI,life:.78,max:.85});
       }
     }
-    if(!cuddle.landDone&&cuddle.t>=4.72){cuddle.landDone=true;triggerJelly(1.08,.92);}
+    // 段 5 左手精準拍屁股 3 下（2.80s / 3.35s / 3.90s）
+    while(cuddle.patCount<T.patHits.length&&tMs>=T.patHits[cuddle.patCount]){
+      cuddle.patCount++;
+      cuddle.patJiggle=1;
+      playPat(cuddle.patCount);
+      if(cuddle.patCount===3)playPurr();
+      vibrate(10);
+      const hp=momentPtToScreen(MOMENT_CONFIG.patHitOffset,st.rect,st.bodyLeanRad,st.dipY);
+      pushFx({k:'patArc',wx:hp.x+cameraX,y:hp.y,r:10,maxR:38,life:.46,max:.46});
+      for(let i=0;i<2;i++)spawnHeart(hp.x+cameraX+(Math.random()-.5)*18,hp.y-4);
+    }
+    // 段 6 落地緩衝 2%＋小揚塵
+    if(!cuddle.landDone&&tMs>=T.putDownEnd-80){
+      cuddle.landDone=true;
+      cuddle.landCushion=1;
+      spawnDustPuff(startPx+cameraX,startPy,dp);
+    }
+    // 段 7 結算頭頂浮 2 顆白星與愛心
+    if(!cuddle.endSparkDone&&tMs>=T.putDownEnd+50){
+      cuddle.endSparkDone=true;
+      const mIdle=getFrameMetrics(cuddle.startY,'idle');
+      const topY=startPy-(mIdle?mIdle.drawH*.90:110);
+      spawnHeart(startPx+cameraX,topY-4);
+      for(let i=0;i<2;i++){
+        const sxOff=(i===0?-22:22)*dp;
+        pushFx({k:'sparkle',wx:startPx+cameraX+sxOff,y:topY-10-i*6,vx:sxOff*.45,vy:-22,sz:8.5*dp,rot:i*.8,life:.85,max:.85});
+      }
+    }
     stepPetSpringAndFx(dt);
-    if(cuddle.t>=CUDDLE_DUR)finishCuddle(false);
+    if(tMs>=T.end)finishCuddle(false);
   }catch{finishCuddle(true);}
 }
-function ghostStyle(alpha,lw,drawPath,fillMul=1){
-  if(alpha<=.01)return;
-  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
-  if(fillMul>0){ctx.beginPath();drawPath();ctx.fillStyle=`rgba(255,250,244,${(.06*alpha*fillMul).toFixed(4)})`;ctx.fill();}
-  ctx.beginPath();drawPath();
-  ctx.shadowColor=`rgba(255,232,202,${(.65*alpha).toFixed(3)})`;ctx.shadowBlur=13;
-  ctx.strokeStyle=`rgba(255,248,240,${(.88*alpha).toFixed(3)})`;ctx.lineWidth=lw;ctx.stroke();
-  ctx.shadowBlur=0;ctx.strokeStyle=`rgba(255,254,250,${(.48*alpha).toFixed(3)})`;ctx.lineWidth=lw*.42;ctx.stroke();
+function drawMomentLayer(img,rect,alpha=1){
+  if(!img||alpha<=.01)return;
+  ctx.save();
+  ctx.globalAlpha=alpha;
+  // 極微弱深色外陰影確保在亮窗簾與米色沙發區段清晰不吃色
+  ctx.shadowColor='rgba(24,14,8,0.52)';
+  ctx.shadowBlur=3.5;
+  ctx.drawImage(img,rect.x,rect.y,rect.w,rect.h);
   ctx.restore();
 }
-function renderTransparentPersonBack(p){
-  const{alpha,headR:r,pCx:cx,shY,shW,headX,headY,headTilt}=p;
-  if(alpha<=.01)return;
-  const lw=clamp(r*.068,2.1,3.0),torsoBot=Math.min(H-58,shY+r*5.1),nw=r*.35;
-  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
-  const tFill=ctx.createLinearGradient(cx,shY,cx,torsoBot);
-  tFill.addColorStop(0,`rgba(255,250,244,${(.065*alpha).toFixed(4)})`);
-  tFill.addColorStop(.72,`rgba(255,250,244,${(.04*alpha).toFixed(4)})`);
-  tFill.addColorStop(1,'rgba(255,250,244,0)');
-  const tStroke=ctx.createLinearGradient(cx,shY,cx,torsoBot);
-  tStroke.addColorStop(0,`rgba(255,248,240,${(.88*alpha).toFixed(3)})`);
-  tStroke.addColorStop(.76,`rgba(255,248,240,${(.62*alpha).toFixed(3)})`);
-  tStroke.addColorStop(1,'rgba(255,248,240,0)');
-  ctx.beginPath();
-  ctx.moveTo(cx-shW*1.02,torsoBot);
-  ctx.bezierCurveTo(cx-shW*1.12,shY+r*2.4,cx-shW*1.15,shY+r*.62,cx-shW*.98,shY+r*.12);
-  ctx.quadraticCurveTo(cx-shW*.65,shY-r*.12,cx-nw,shY-r*.18);
-  ctx.quadraticCurveTo(cx,shY-r*.05,cx+nw,shY-r*.18);
-  ctx.quadraticCurveTo(cx+shW*.65,shY-r*.12,cx+shW*.98,shY+r*.12);
-  ctx.bezierCurveTo(cx+shW*1.15,shY+r*.62,cx+shW*1.12,shY+r*2.4,cx+shW*1.02,torsoBot);
-  ctx.fillStyle=tFill;ctx.fill();
-  ctx.shadowColor=`rgba(255,232,202,${(.62*alpha).toFixed(3)})`;ctx.shadowBlur=13;
-  ctx.strokeStyle=tStroke;ctx.lineWidth=lw;ctx.stroke();
-  ctx.restore();
-  ghostStyle(alpha,lw*.9,()=>{
-    const c=Math.cos(headTilt),s=Math.sin(headTilt);
-    const hBotL_x=headX-nw*.82*c-r*.86*s,hBotL_y=headY-nw*.82*s+r*.86*c;
-    const hBotR_x=headX+nw*.82*c-r*.86*s,hBotR_y=headY+nw*.82*s+r*.86*c;
-    ctx.moveTo(cx-nw,shY-r*.16);ctx.quadraticCurveTo((cx-nw+hBotL_x)*.5,shY-r*.48,hBotL_x,hBotL_y);
-    ctx.moveTo(cx+nw,shY-r*.16);ctx.quadraticCurveTo((cx+nw+hBotR_x)*.5,shY-r*.48,hBotR_x,hBotR_y);
-  },0);
-  ctx.save();ctx.translate(headX,headY);ctx.rotate(headTilt);
-  ghostStyle(alpha,lw,()=>{
-    ctx.moveTo(0,-r*1.05);
-    ctx.bezierCurveTo(r*.86,-r*1.05,r*.98,-r*.32,r*.88,r*.28);
-    ctx.bezierCurveTo(r*.78,r*.78,r*.36,r*1.06,0,r*1.06);
-    ctx.bezierCurveTo(-r*.36,r*1.06,-r*.78,r*.78,-r*.88,r*.28);
-    ctx.bezierCurveTo(-r*.98,-r*.32,-r*.86,-r*1.05,0,-r*1.05);
-    ctx.closePath();
-  },1);
-  ctx.restore();
-}
-function drawGhostArm(shX,shY,elX,elY,haX,haY,w0,w1,handAng,handMode,alpha,lw,patPress=0){
-  const N=10,topPts=[],botPts=[];
-  for(let i=0;i<=N;i++){
-    const u=i/N,iu=1-u;
-    const px=iu*iu*shX+2*iu*u*elX+u*u*haX,py=iu*iu*shY+2*iu*u*elY+u*u*haY;
-    const tx=2*iu*(elX-shX)+2*u*(haX-elX),ty=2*iu*(elY-shY)+2*u*(haY-elY);
-    const tl=Math.hypot(tx,ty)||1,nx=-ty/tl,ny=tx/tl,w=lerp(w0,w1,u);
-    topPts.push([px+nx*w,py+ny*w]);botPts.push([px-nx*w,py-ny*w]);
+function renderGroundMomentDog(x,y,poseKey,facing,sx,sy,shadowSc,shadowAlpha){
+  const dp=getDepth(cuddle.startY);
+  let f=dogSprites.idle;
+  if(poseKey==='poke'&&dogSprites.poke)f=dogSprites.poke;
+  else if(poseKey==='run'&&dogRun){
+    const n=dogRun.frames.length;
+    f=dogRun.frames[((cuddle.gaitPhase|0)%n+n)%n];
   }
-  ghostStyle(alpha,lw,()=>{
-    ctx.moveTo(topPts[0][0],topPts[0][1]);
-    for(let i=1;i<=N;i++)ctx.lineTo(topPts[i][0],topPts[i][1]);
-    ctx.lineTo(botPts[N][0],botPts[N][1]);
-    for(let i=N-1;i>=0;i--)ctx.lineTo(botPts[i][0],botPts[i][1]);
-  },.95);
-  ctx.save();ctx.translate(haX,haY);ctx.rotate(handAng);
-  const hs=w1*1.45;
-  if(handMode==='pat'){
-    ctx.scale(1,1-patPress*.16);
-    ghostStyle(alpha,lw*.92,()=>{
-      ctx.moveTo(-hs*.45,-hs*.55);
-      ctx.bezierCurveTo(-hs*1.05,-hs*.72,-hs*1.38,-hs*.18,-hs*1.12,hs*.28);
-      ctx.bezierCurveTo(-hs*.82,hs*.84,hs*.28,hs*.92,hs*.82,hs*.52);
-      ctx.bezierCurveTo(hs*1.15,hs*.24,hs*1.05,-hs*.32,hs*.58,-hs*.52);
-      ctx.quadraticCurveTo(hs*.05,-hs*.72,-hs*.45,-hs*.55);ctx.closePath();
-    },1.05);
-    ghostStyle(alpha*.75,lw*.58,()=>{
-      ctx.moveTo(-hs*.85,-hs*.12);ctx.quadraticCurveTo(-hs*.42,-hs*.18,-hs*.12,-.04*hs);
-      ctx.moveTo(-hs*.72,hs*.22);ctx.quadraticCurveTo(-hs*.30,hs*.16,hs*.02,hs*.26);
-    },0);
-  }else{
-    ghostStyle(alpha,lw*.92,()=>{
-      ctx.moveTo(-hs*.55,-hs*.48);
-      ctx.bezierCurveTo(-hs*.15,-hs*.82,hs*.78,-hs*.65,hs*.96,-hs*.10);
-      ctx.bezierCurveTo(hs*1.08,hs*.34,hs*.62,hs*.78,hs*.04,hs*.74);
-      ctx.bezierCurveTo(-hs*.52,hs*.70,-hs*.88,hs*.25,-hs*.55,-hs*.48);ctx.closePath();
-    },1);
-    ghostStyle(alpha*.65,lw*.55,()=>{
-      ctx.moveTo(hs*.18,-hs*.34);ctx.quadraticCurveTo(hs*.55,-hs*.24,hs*.72,-.04*hs);
-      ctx.moveTo(hs*.14,hs*.05);ctx.quadraticCurveTo(hs*.50,hs*.12,hs*.66,hs*.30);
-    },0);
-  }
+  const refW=dogRun?dogRun.w:dogSprites.idle.bbox.w,refH=dogRun?dogRun.h:dogSprites.idle.bbox.h;
+  const baseRatio=Math.min((H*.27*dp)/refH,(W*.64)/refW);
+  const ratio=baseRatio/(f.pxScale||1);
+  if(shadowAlpha>.01)renderSoftShadow(x,cuddle.startY*H-2*dp,refW*baseRatio*.44*shadowSc,13*dp*shadowSc,shadowAlpha);
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(facing*NATIVE_FACING*sx,sy);
+  ctx.drawImage(f.canvas,-f.bbox.anchorX*ratio,-f.bbox.anchorY*ratio,f.canvas.width*ratio,f.canvas.height*ratio);
   ctx.restore();
-}
-function renderTransparentPersonFront(p){
-  const{alpha,headR:r,lShX,lShY,lElX,lElY,lHandX,lHandY,lHandAng,rShX,rShY,rElX,rElY,rHandX,rHandY,rHandAng,rHandMode,patPress}=p;
-  if(alpha<=.01)return;
-  const lw=clamp(r*.068,2.1,3.0);
-  drawGhostArm(lShX,lShY,lElX,lElY,lHandX,lHandY,r*.38,r*.24,lHandAng,'cup',alpha,lw,0);
-  drawGhostArm(rShX,rShY,rElX,rElY,rHandX,rHandY,r*.38,r*.24,rHandAng,rHandMode,alpha,lw,patPress);
 }
 function renderCuddleScene(){
   try{
-    const pose=computeCuddlePose(cuddle.t);if(!pose)return;
-    renderTransparentPersonBack(pose);
-    renderPet(pose.m,pose.petOverride);
-    renderTransparentPersonFront(pose);
+    const tMs=cuddle.t*1000,T=MOMENT_CONFIG.t;
+    const st=computeMomentState(tMs);
+    const{rect,personAlpha,dimAlpha,entryScale,dipY,kissAmt,bodyLeanRad,armsAlpha,armsPart,leftHandRot,leftHandPress}=st;
+    // 1. 背景與角色之間的暖深棕壓暗罩（防吃色）
+    if(dimAlpha>.01){
+      const[r,g,b,a]=MOMENT_CONFIG.dimColor;
+      ctx.fillStyle=`rgba(${r},${g},${b},${(a*dimAlpha).toFixed(3)})`;
+      ctx.fillRect(0,0,W,H);
+    }
+    const startPx=clamp(cuddle.startWx-cameraX,W*.14,W*.86),startPy=cuddle.startY*H;
+    const chestAnchor=MOMENT_CONFIG.dogChestAnchor;
+    const hugImg=momentAssets.dogHug||(dogSprites.pet?.canvas)||(dogSprites.idle?.canvas);
+    const hugH=rect.h*chestAnchor.h;
+    const hugW=hugImg?hugH*(hugImg.width/hugImg.height):hugH*.6;
+    const chestX=rect.x+chestAnchor.x*rect.w,chestY=rect.y+chestAnchor.y*rect.h;
+    const pivX=rect.x+MOMENT_CONFIG.leanPivot.x*rect.w,pivY=rect.y+MOMENT_CONFIG.leanPivot.y*rect.h;
+
+    // 2. 後層：moment_person_back.webp（套用進場微縮、接住微沉與親吻整體前傾）
+    ctx.save();
+    ctx.translate(pivX,pivY+dipY);
+    if(bodyLeanRad)ctx.rotate(bodyLeanRad);
+    if(entryScale!==1)ctx.scale(entryScale,entryScale);
+    ctx.translate(-pivX,-pivY);
+    drawMomentLayer(momentAssets.back,rect,personAlpha);
+
+    // 3. 中層：懷抱中的布偶狗（段 2 末起至段 6 放下初，與人影同父座標系）
+    const inArms=tMs>=T.jumpEnd-70&&tMs<=T.patEnd+180;
+    if(inArms&&hugImg){
+      const jig=cuddle.patJiggle>0?Math.sin(cuddle.patJiggle*Math.PI*2)*cuddle.patJiggle:0;
+      const patRot=jig*(1.9*Math.PI/180);        // 嚴格限制 ±2° 內
+      const patSx=1+jig*.022,patSy=1-jig*.022;    // 嚴格限制 ±2.5% 內
+      const kissTilt=-kissAmt*(3.2*Math.PI/180);  // 親吻時朝左上微仰貼近下巴下方
+      const kissDx=-kissAmt*2.5,kissDy=-kissAmt*3.5;
+      const hugAlpha=seg(tMs,T.jumpEnd-70,T.jumpEnd)* (1-seg(tMs,T.patEnd+60,T.patEnd+180));
+      // 旋轉樞紐設在胸口／紅鼻偏上，確保拍屁股微抖時胸口與紅鼻始終貼合
+      const dogPivX=chestX-hugW*.12+kissDx,dogPivY=chestY-hugH*.18+kissDy;
+      ctx.save();
+      ctx.globalAlpha=clamp(hugAlpha,0,1);
+      ctx.translate(dogPivX,dogPivY);
+      ctx.rotate(kissTilt+patRot);
+      ctx.scale(patSx,patSy);
+      ctx.drawImage(hugImg,-hugW*.38,-hugH*.32,hugW,hugH);
+      ctx.restore();
+    }
+
+    // 4. 前層 A（右手圓鈕扣袖口托抱）與前層 B（畫面右側左手繞 leftElbowPivot 輕拍屁股 3 下）
+    if(armsAlpha>.01){
+      if(momentAssets.armRight){
+        ctx.save();
+        if(armsPart>0)ctx.translate(-armsPart*.8,armsPart*.4);
+        drawMomentLayer(momentAssets.armRight,rect,armsAlpha);
+        ctx.restore();
+      }
+      if(momentAssets.handLeft){
+        const lpX=rect.x+MOMENT_CONFIG.leftElbowPivot.x*rect.w;
+        const lpY=rect.y+MOMENT_CONFIG.leftElbowPivot.y*rect.h;
+        ctx.save();
+        if(armsPart>0)ctx.translate(armsPart,armsPart*.3);
+        ctx.translate(lpX,lpY);
+        if(leftHandRot)ctx.rotate(leftHandRot);
+        if(leftHandPress>0)ctx.scale(1-leftHandPress*.02,1+leftHandPress*.02);
+        ctx.translate(-lpX,-lpY);
+        drawMomentLayer(momentAssets.handLeft,rect,armsAlpha);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+
+    // 5. 地面／起跳／降落階段之布偶狗（段 1、段 2 起跳弧線、段 6 反向拋物線降落、段 7 站地）
+    if(tMs<T.jumpEnd){
+      const jumpStartMs=cuddle.needRun?T.fadeInEnd+220:T.fadeInEnd;
+      if(tMs<T.fadeInEnd){
+        // 段 1：0.08–0.26s 閃 0.18s dog_poke_v2 驚喜抬頭，隨後微蹲蓄力
+        const isSurprise=tMs>=80&&tMs<260;
+        const crouch=tMs>=260?Math.sin(seg(tMs,260,T.fadeInEnd)*Math.PI):0;
+        renderGroundMomentDog(startPx,startPy,isSurprise?'poke':'idle',pet.facing,1+crouch*.045,1-crouch*.055,1,.30);
+      }else if(cuddle.needRun&&tMs<jumpStartMs){
+        const u=eIO(seg(tMs,T.fadeInEnd,jumpStartMs));
+        const rx=lerp(startPx,cuddle.launchPx,u);
+        const dir=cuddle.launchPx>=startPx?1:-1;
+        renderGroundMomentDog(rx,startPy,'run',dir,1,1,1,.30);
+      }else{
+        const u=seg(tMs,jumpStartMs,T.jumpEnd);
+        const eu=eOut(u);
+        const fromX=cuddle.needRun?cuddle.launchPx:startPx;
+        const toX=chestX,toY=chestY+hugH*.36;
+        const arcH=Math.max(48,Math.abs(startPy-toY)*.32);
+        const bx=lerp(fromX,toX,eu);
+        const by=lerp(startPy,toY,eu)-Math.sin(u*Math.PI)*arcH;
+        const dogA=1-seg(tMs,T.jumpEnd-70,T.jumpEnd);
+        if(dogA>.01){
+          ctx.save();ctx.globalAlpha=dogA;
+          const stretch=Math.sin(u*Math.PI)*.06;
+          renderGroundMomentDog(bx,by,'idle',-1,1-stretch*.5,1+stretch,lerp(1,.32,eu),lerp(.30,.06,eu));
+          ctx.restore();
+        }
+      }
+    }else if(tMs>T.patEnd+60){
+      const dropStartMs=T.patEnd+80,dropEndMs=T.putDownEnd-80;
+      if(tMs<dropEndMs){
+        const u=seg(tMs,dropStartMs,dropEndMs);
+        const eu=eIO(u);
+        const fromX=chestX,fromY=chestY+hugH*.36;
+        const arcH=Math.max(36,Math.abs(startPy-fromY)*.22);
+        const bx=lerp(fromX,startPx,eu);
+        const by=lerp(fromY,startPy,eu)-Math.sin(u*Math.PI)*arcH;
+        const dogA=seg(tMs,T.patEnd+60,T.patEnd+180);
+        ctx.save();ctx.globalAlpha=clamp(dogA,0,1);
+        renderGroundMomentDog(bx,by,'idle',-1,1,1,lerp(.32,1,eu),lerp(.06,.30,eu));
+        ctx.restore();
+      }else{
+        // 段 6 末落地緩衝 2% ＋ 段 7 穩站地板
+        const cush=Math.sin(cuddle.landCushion*Math.PI)*.02;
+        renderGroundMomentDog(startPx,startPy,'idle',-1,1+cush,1-cush,1,.30);
+      }
+    }
   }catch{finishCuddle(true);}
 }
 function recordBehavior(type){
@@ -1007,13 +1130,14 @@ function resetPtr(){
 }
 addEventListener('blur',resetPtr);
 addEventListener('pagehide',()=>{
+  if(cuddle.active||momentLoading)finishCuddle(true);
   resetPtr();saveStats();
   clearTimeout(rsTm);clearTimeout(oriTm);clearTimeout(kissTm);
   if(bgmObjUrl){URL.revokeObjectURL(bgmObjUrl);bgmObjUrl=null;}
 });
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
-    if(cuddle.active)finishCuddle(true);
+    if(cuddle.active||momentLoading)finishCuddle(true);
     resetPtr();saveStats();
     bgmEl?.pause();
     if(audioCtx?.state==='running')audioCtx.suspend().catch(()=>{});
@@ -1026,7 +1150,7 @@ document.addEventListener('visibilitychange',()=>{
   }
 });
 canvas.addEventListener('pointerdown',e=>{
-  if(momentActive||ptrId!==null)return;
+  if(momentActive||momentLoading||ptrId!==null)return;
   ptrId=e.pointerId;try{canvas.setPointerCapture(ptrId);}catch{}
   unlockAudio();
   const r=canvas.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
@@ -1105,7 +1229,10 @@ canvas.addEventListener('pointerup',e=>{
     if(movedDist>90)recordBehavior('pet');else saveStats();
   }
 });
-canvas.addEventListener('pointercancel',e=>{if(e.pointerId===ptrId)resetPtr();});
+canvas.addEventListener('pointercancel',e=>{
+  if(e.pointerId===ptrId)resetPtr();
+  if(cuddle.active||momentLoading)finishCuddle(true);
+});
 canvas.addEventListener('lostpointercapture',e=>{if(e.pointerId===ptrId)resetPtr();});
 
 // ===== 10. HUD 與模式切換 =====
@@ -1129,11 +1256,11 @@ $('hud-top').addEventListener('click',e=>{
   }
 });
 btnMoment.addEventListener('click',()=>{
-  if(momentActive)return;
+  if(momentActive||momentLoading)return;
   unlockAudio();playPop();startCuddle();
 });
 $('hud-bottom').addEventListener('click',e=>{
-  if(momentActive)return;
+  if(momentActive||momentLoading)return;
   const b=e.target.closest('.act');if(!b)return;
   unlockAudio();playPop();vibrate(8);
   if(b.id==='btn-feed'){setMode('normal');bowl={type:'food',wx:pet.wx,y:.84,bites:4,sc:1,emptyT:0};dockPetToBowl();}
@@ -1298,7 +1425,7 @@ function stepPetSpringAndFx(dt){
     if(e.k==='heart')e.y+=e.vy*dt;
     else if(e.k==='dot'){e.wx+=e.vx*dt;e.y+=e.vy*dt;e.vy+=e.g*dt;}
     else if(e.k==='ripple')e.r=Math.min(e.maxR,e.r+34*dt);
-    else if(e.k==='glowRipple')e.r+=(e.maxR-e.r)*Math.min(1,dt*6.8);
+    else if(e.k==='glowRipple'||e.k==='patArc'||e.k==='dust')e.r+=(e.maxR-e.r)*Math.min(1,dt*7.2);
     else if(e.k==='sparkle'){e.wx+=e.vx*dt;e.y+=e.vy*dt;e.vx*=Math.max(0,1-dt*2.4);e.vy*=Math.max(0,1-dt*1.8);e.rot+=dt*1.8;}
   }
 }
@@ -1406,6 +1533,18 @@ function renderEffects(){
       ctx.shadowColor=`rgba(${e.col},${a*.85})`;ctx.shadowBlur=12;
       ctx.strokeStyle=`rgba(${e.col},${a*.92})`;ctx.lineWidth=e.lw*(.45+a*.55);
       ctx.beginPath();ctx.arc(sx,e.y,e.r,0,Math.PI*2);ctx.stroke();
+    }
+    else if(e.k==='patArc'){
+      ctx.shadowColor=`rgba(255,250,235,${a*.9})`;ctx.shadowBlur=9;
+      ctx.strokeStyle=`rgba(255,252,244,${a*.95})`;ctx.lineCap='round';
+      ctx.lineWidth=2.4*(.5+a*.5);
+      ctx.beginPath();ctx.arc(sx,e.y,e.r,-Math.PI*.35,Math.PI*.55);ctx.stroke();
+      ctx.lineWidth=1.5*(.45+a*.55);
+      ctx.beginPath();ctx.arc(sx,e.y,e.r*.68,-Math.PI*.25,Math.PI*.42);ctx.stroke();
+    }
+    else if(e.k==='dust'){
+      ctx.strokeStyle=`rgba(248,238,224,${a*.62})`;ctx.lineWidth=2.0*a;
+      ctx.beginPath();ctx.ellipse(sx,e.y,e.r*1.2,e.r*.36,0,0,Math.PI*2);ctx.stroke();
     }
     else if(e.k==='heart'){const s=e.sz*2.4;ctx.drawImage(heartStamp,sx-s*.5,e.y-s*.5,s,s);}
     else if(e.k==='sparkle'){
@@ -1547,8 +1686,9 @@ function startLazyLoad(){
       });
     }
   },120);
-  // Wave 2: 4 支實錄 MP3 音效非阻塞載入
-  scheduleIdle(()=>{loadAllAudio();},280);
+  // Wave 2: 4 支實錄 MP3 音效與 #btn-moment 4 層透明圖背景懶預載（不阻斷首屏，自動進 Cache Storage SWR）
+  scheduleIdle(()=>{loadAllAudio();},260);
+  scheduleIdle(()=>{ensureMomentAssets();},420);
 }
 
 Promise.all([
