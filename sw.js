@@ -1,4 +1,4 @@
-const CACHE_NAME = 'antler-house-v2.5.0';
+const CACHE_NAME = 'antler-house-v2.6.0';
 const CORE = [
   './',
   './index.html',
