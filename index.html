@@ -37,16 +37,20 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .ad{position:absolute;top:-4px;right:-4px;width:16px;height:16px;border-radius:50%;background:#ef5350;color:#fff;font-size:10px;font-weight:900;border:1.5px solid #fff;box-shadow:0 2px 4px rgba(0,0,0,.24);display:none}
 .ad.show{display:flex}
 .hm{border-radius:12px;color:#4a3525;font-size:12px;font-weight:800;padding:6px 9px;cursor:pointer}
-.hm:active,#btn-moment:active,.act:active{transform:scale(.93)}
+.hm:active,#btn-moment:active,#btn-xmas:active,.act:active{transform:scale(.93)}
 #btn-install.can-install{background:linear-gradient(180deg,#ffe09e 0%,#f2b857 100%);color:#42280d;border-color:#fff5dc}
-#btn-moment{position:absolute;right:12px;bottom:calc(98px + env(safe-area-inset-bottom));z-index:11;width:48px;height:48px;border-radius:50%;cursor:pointer;transition:transform .15s,box-shadow .25s,opacity .2s}
+#btn-moment,#btn-xmas{position:absolute;right:12px;z-index:11;width:48px;height:48px;border-radius:50%;cursor:pointer;transition:transform .15s,box-shadow .25s,opacity .2s}
+#btn-moment{bottom:calc(98px + env(safe-area-inset-bottom))}
+#btn-xmas{bottom:calc(158px + env(safe-area-inset-bottom))}
 #btn-moment.ready{box-shadow:0 0 0 4px rgba(255,180,200,.55),0 4px 16px rgba(236,64,122,.45);animation:pp 1.6s ease-in-out infinite}
 #btn-moment.playing{box-shadow:0 0 0 4px rgba(255,232,198,.72),0 4px 18px rgba(244,162,130,.52);opacity:.88;pointer-events:none}
+#btn-xmas.playing{box-shadow:0 0 0 4px rgba(255,214,132,.78),0 4px 18px rgba(211,47,47,.48);opacity:.90;pointer-events:none}
+#btn-moment.locked,#btn-xmas.locked,#hud-bottom.locked .act{opacity:.52;pointer-events:none}
 @keyframes pp{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
 #btn-rinse{display:none;position:absolute;bottom:calc(102px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:12;border:1.5px solid rgba(255,255,255,.6);border-radius:99px;background:linear-gradient(180deg,#4fc3f7 0%,#0288d1 100%);color:#fff;font-size:14px;font-weight:800;padding:10px 24px;box-shadow:0 6px 18px rgba(2,136,209,.42);cursor:pointer}
 #btn-rinse:active{transform:translateX(-50%) scale(.94)}
 #hud-bottom{position:absolute;bottom:0;left:0;right:0;z-index:10;padding:8px 10px max(16px,calc(env(safe-area-inset-bottom) + 10px));display:flex;gap:7px;background:linear-gradient(0deg,rgba(28,18,12,.52) 0%,rgba(28,18,12,0) 100%)}
-.act{position:relative;flex:1;border-radius:18px;color:#5a4230;padding:9px 2px 7px;font-size:11px;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;transition:transform .1s,background .18s}
+.act{position:relative;flex:1;border-radius:18px;color:#5a4230;padding:9px 2px 7px;font-size:11px;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;transition:transform .1s,background .18s,opacity .2s}
 .act svg{width:24px;height:24px}
 .act.active{background:linear-gradient(180deg,#f5d89e 0%,#e4b464 100%);color:#4a2f14;border-color:#fff6e0}
 #install-modal{position:absolute;inset:0;z-index:28;opacity:0;pointer-events:none;transition:opacity .25s ease;background:rgba(20,14,10,.68);padding:20px}
@@ -84,6 +88,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 <button id="btn-install" class="hm glass" type="button">📲 安裝</button>
 </div>
 </div>
+<button id="btn-xmas" class="glass fc" type="button" aria-label="聖誕拉雪橇"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M12 2.2l1 2.1 2.3.3-1.7 1.6.4 2.2-2-1.1-2 1.1.4-2.2-1.7-1.6 2.3-.3z" fill="#e8a825"/><path d="M12 6.2L6.6 12.6h2.7l-3.4 4.2h3.1l-3.6 3.7h13.2L15 16.8h3.1l-3.4-4.2h2.7z" fill="#2e7d4f"/><rect x="10.6" y="20.2" width="2.8" height="2.6" rx=".6" fill="#7d4f2a"/><circle cx="10.4" cy="12.2" r="1.05" fill="#e53935"/><circle cx="13.8" cy="14.7" r="1.05" fill="#ffd54f"/><circle cx="9.6" cy="17.8" r="1.05" fill="#ef5350"/><circle cx="14.4" cy="18.2" r=".95" fill="#fff59d"/></svg></button>
 <button id="btn-moment" class="glass fc" type="button" aria-label="抱抱互動"><svg width="26" height="26" viewBox="0 0 24 24" fill="#8b6246"><use href="#i-paw"/></svg></button>
 <button id="btn-rinse" type="button">🚿 沖水洗淨</button>
 <div id="hud-bottom">
@@ -95,7 +100,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 </div>
 <div id="install-modal" class="fc">
 <div class="mc">
-<h3><span>📲 安裝「鹿角小屋」</span><span style="font-size:11px;color:#8c6e54">v2.6.1</span></h3>
+<h3><span>📲 安裝「鹿角小屋」</span><span style="font-size:11px;color:#8c6e54">v2.7.0</span></h3>
 <div id="diag-info" class="db">正在檢查離線與媒體狀態...</div>
 <div style="font-size:12px;color:#5a4230"><b>Brave / Chrome 安裝：</b><br>點瀏覽器選單 <b>⋮</b> →「<b>安裝應用程式</b>」即可全螢幕離線啟動；更新後若畫面異常請點下方清快取。</div>
 <div class="ma"><button id="btn-force-refresh" class="mb s" type="button">🔄 清快取更新</button><button id="btn-close-modal" class="mb p" type="button">知道了</button></div>
@@ -127,7 +132,7 @@ const POKE_MAX_MOVE_PX = 12;    // 判定為「戳狗」的最大滑動距離上
 const MAX_DT           = 0.05;  // 單幀最大時間步長 (s)，防背景切換回來瞬移或數值暴扣
 
 const CFG={
-  VER:'2.6.1',
+  VER:'2.7.0',
   SAVE_KEY:'antler_house_pet_v2',
   LEGACY_KEY:'doll_house_pet_v1', // 僅供舊版單向遷移讀取，寫入一律使用 SAVE_KEY
   PROP_TOL:22,
@@ -368,6 +373,24 @@ function playPat(n=1){
     f.type='lowpass';f.frequency.setValueAtTime(460,t);
     ng.gain.setValueAtTime(.09,t);ng.gain.exponentialRampToValueAtTime(.001,t+.085);
     s.buffer=splashBuf;s.connect(f);f.connect(ng);ng.connect(audioCtx.destination);s.start(t);s.stop(t+.09);
+  }
+}
+function playSleighBells(strong=false){
+  if(isMuted)return;unlockAudio();if(!audioCtx)return;
+  const t=audioCtx.currentTime,freqs=strong?[2637,3136,3951,4698]:[2637,3520,4186];
+  freqs.forEach((fq,i)=>{
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain(),st=t+i*.032;
+    o.type='sine';o.frequency.setValueAtTime(fq,st);
+    g.gain.setValueAtTime(.0008,st);
+    g.gain.linearRampToValueAtTime(strong?.048:.030,st+.008);
+    g.gain.exponentialRampToValueAtTime(.0005,st+.17);
+    o.connect(g);g.connect(audioCtx.destination);o.start(st);o.stop(st+.18);
+  });
+  if(splashBuf){
+    const s=audioCtx.createBufferSource(),f=audioCtx.createBiquadFilter(),ng=audioCtx.createGain();
+    f.type='bandpass';f.frequency.setValueAtTime(5200,t);f.Q.setValueAtTime(3.2,t);
+    ng.gain.setValueAtTime(strong?.055:.032,t);ng.gain.exponentialRampToValueAtTime(.0008,t+.13);
+    s.buffer=splashBuf;s.connect(f);f.connect(ng);ng.connect(audioCtx.destination);s.start(t);s.stop(t+.14);
   }
 }
 function playPurr(){
@@ -655,13 +678,13 @@ function spawnDustPuff(wx,py,dp=1){
   }
 }
 async function startCuddle(){
-  if(cuddle.active||momentActive||momentLoading||!dogSprites.idle)return;
+  if(cuddle.active||momentActive||momentLoading||xmas.active||!dogSprites.idle)return;
   momentLoading=true;
-  btnMoment.classList.add('playing');
+  setShowLock('moment');
   const ready=await ensureMomentAssets();
   momentLoading=false;
   if(!ready||document.hidden){
-    btnMoment.classList.remove('playing');
+    setShowLock(null);
     return;
   }
   bowl=null;pokeVisual=null;
@@ -682,14 +705,14 @@ async function startCuddle(){
   cuddle.takeoffDone=false;cuddle.catchDone=false;cuddle.kissDone=false;cuddle.patCount=0;
   cuddle.landDone=false;cuddle.endSparkDone=false;cuddle.patJiggle=0;cuddle.landCushion=0;cuddle.gaitPhase=0;
   momentActive=true;
-  btnMoment.classList.remove('ready');btnMoment.classList.add('playing');
+  btnMoment.classList.remove('ready');setShowLock('moment');
   vibrate(12);
 }
 function finishCuddle(interrupted=false){
   if(!cuddle.active&&!momentActive&&!momentLoading)return;
   clearTimeout(kissTm);
   cuddle.active=false;momentActive=false;momentLoading=false;
-  btnMoment.classList.remove('playing');
+  setShowLock(null);
   resetPtr();
   pet.wx=clampPetWx(cuddle.startWx,cuddle.startY);pet.y=cuddle.startY;pet.twx=pet.wx;pet.ty=pet.y;
   pet.vx=pet.vy=pet.speed=0;pet.isMoving=false;pet.didTravel=false;
@@ -977,11 +1000,620 @@ function recordBehavior(type){
   if(type==='pet'){progress.petStreaks++;progress.affection++;if(progress.petStreaks%5===0)notify=true;}
   else if(type==='feed'){progress.feedCount++;progress.affection+=2;if(progress.feedCount%2===0)notify=true;}
   else if(type==='bath'){progress.bathCount++;progress.affection+=2;}
-  if(notify&&!cuddle.active)btnMoment.classList.add('ready');
+  if(notify&&!cuddle.active&&!xmas.active)btnMoment.classList.add('ready');
   saveStats();
 }
 
-// ===== 8. 互斥狗狗狀態機（moment > bath/eat/drink > poke > pet > run > idle_transit > rest） =====
+// ===== 7B. #btn-xmas 聖誕布偶狗拉雪橇＋無五官透明人影快速來回奔跑（v2.7.0） =====
+const btnXmas=$('btn-xmas'),hudBottom=$('hud-bottom');
+function setShowLock(owner){
+  const busy=!!owner;
+  btnMoment.classList.toggle('playing',owner==='moment');
+  btnXmas.classList.toggle('playing',owner==='xmas');
+  btnMoment.classList.toggle('locked',busy&&owner!=='moment');
+  btnXmas.classList.toggle('locked',busy&&owner!=='xmas');
+  hudBottom.classList.toggle('locked',busy);
+  btnMoment.disabled=busy&&owner!=='moment';
+  btnXmas.disabled=busy&&owner!=='xmas';
+}
+const isBusyShow=()=>momentActive||momentLoading||xmas.active;
+
+const XMAS_CONFIG={
+  ENTER_S:0.24,        // 進場淡入＋縮放時長（200–250ms）
+  TURN_S:0.28,         // 端點平順折返翻轉時長
+  BRAKE_S:0.28,        // 回到起點煞車減速緩衝
+  EXIT_S:0.24,         // 退場淡出時長（200–250ms）
+  SPEED_MULT:2.1,      // 相較平時奔跑速度倍率（1.8–2.2×）
+  MOOD_GAIN:6,         // 演出完成心情加分
+  MARGIN_X:18          // 左右端點安全留白（px，確保狗鼻與雪橇後緣零裁切）
+};
+const xmas={
+  active:false,phase:'idle',phaseT:0,elapsed:0,totalDur:0,
+  ny:.79,originMid:0,midWx:0,vx:0,dir:1,
+  legs:[],legIdx:0,targetMid:0,
+  gaitPhase:0,alpha:0,enterScale:1,
+  snowAcc:0,bellAcc:0,
+  minMid:0,maxMid:0,rigW:0
+};
+
+function computeXmasRig(ny=xmas.ny){
+  const mIdle=getFrameMetrics(ny,'idle');
+  const refW=mIdle?mIdle.refDrawW:136;
+  const refH=mIdle?mIdle.drawH:138;
+  const dp=getDepth(ny);
+  const margin=XMAS_CONFIG.MARGIN_X;
+  const idealDogHW=refW*.44;
+  const idealGap=refW*.94;
+  const idealSleighHW=refW*.45;
+  const idealFront=idealDogHW+8;
+  const idealRear=idealGap+idealSleighHW+8;
+  const idealRigW=idealFront+idealRear;
+  // 確保極窄手機視窗下整組（狗鼻＋雪橇後緣）永遠小於可視寬度減兩側安全留白
+  const maxAllowedW=Math.max(180,W-margin*2-4);
+  const fit=Math.min(1,maxAllowedW/Math.max(1,idealRigW));
+  const dogHW=idealDogHW*fit;
+  const sleighGap=idealGap*fit;
+  const sleighHW=idealSleighHW*fit;
+  const frontExt=dogHW+8*fit;
+  const rearExt=sleighGap+sleighHW+8*fit;
+  const rigW=frontExt+rearExt;
+  const mw=Math.max(W,worldW);
+  const minMid=rigW*.5+margin;
+  const maxMid=Math.max(minMid,mw-rigW*.5-margin);
+  return{refW,refH,dp,fit,dogHW,sleighGap,sleighHW,frontExt,rearExt,rigW,minMid,maxMid};
+}
+
+function getXmasPos(rig,midWx=xmas.midWx,dir=xmas.dir){
+  // 幾何中心 midWx 鎖定整組邊界於 [midWx - rigW/2, midWx + rigW/2]，任何朝向皆零裁切
+  const dogWx=midWx+dir*(rig.rearExt-rig.frontExt)*.5;
+  const sleighWx=dogWx-dir*rig.sleighGap;
+  return{dogWx,sleighWx};
+}
+
+function spawnXmasSnow(wx,py,dir,dp=1,burst=1){
+  for(let i=0;i<burst;i++){
+    const isStar=Math.random()<.28;
+    if(isStar){
+      pushFx({
+        k:'sparkle',
+        wx:wx+(Math.random()-.5)*44*dp,
+        y:py-10*dp-Math.random()*62*dp,
+        vx:-dir*(38+Math.random()*46)*dp,
+        vy:-(14+Math.random()*26)*dp,
+        sz:(4.5+Math.random()*4.2)*dp,
+        rot:Math.random()*Math.PI,
+        life:.52+Math.random()*.28,max:.80
+      });
+    }else{
+      pushFx({
+        k:'snow',
+        wx:wx+(Math.random()-.5)*52*dp,
+        y:py-8*dp-Math.random()*76*dp,
+        vx:-dir*(28+Math.random()*44)*dp,
+        vy:(14+Math.random()*28)*dp,
+        r:(2.6+Math.random()*3.2)*dp,
+        rot:Math.random()*Math.PI,
+        vr:(Math.random()-.5)*3.4,
+        life:.72+Math.random()*.42,max:1.14
+      });
+    }
+  }
+}
+
+function startXmas(){
+  if(isBusyShow()||!dogSprites.idle)return;
+  bowl=null;pokeVisual=null;
+  if(mode!=='normal')setMode('normal');
+  rinseState.active=rinseState.manual=false;bubbles.length=0;wand.active=false;
+  resetPtr();
+  stopMovementImmediate();
+  cancelTransientPoses();
+  pet.jumpY=pet.jumpVy=0;pet.shakeTimer=0;pet.bathPurrTimer=0;
+
+  const ny=clamp(pet.y,.74,.83);
+  xmas.ny=ny;
+  const rig=computeXmasRig(ny);
+  const startMid=clamp(pet.wx,rig.minMid,rig.maxMid);
+  // 規劃完整左右來回一趟：保證抵達左側邊界與右側邊界，最後平順回到起點
+  const legs=[];
+  if(startMid<=rig.minMid+48){
+    legs.push(rig.maxMid,startMid);
+  }else if(startMid>=rig.maxMid-48){
+    legs.push(rig.minMid,startMid);
+  }else{
+    legs.push(rig.minMid,rig.maxMid,startMid);
+  }
+  const firstDir=legs[0]>=startMid?1:-1;
+  xmas.active=true;
+  xmas.phase='enter';
+  xmas.phaseT=0;
+  xmas.elapsed=0;
+  xmas.originMid=startMid;
+  xmas.midWx=startMid;
+  xmas.vx=0;
+  xmas.dir=firstDir;
+  xmas.legs=legs;
+  xmas.legIdx=0;
+  xmas.targetMid=legs[0];
+  xmas.gaitPhase=0;
+  xmas.alpha=0;
+  xmas.enterScale=.86;
+  xmas.snowAcc=0;
+  xmas.bellAcc=0;
+  xmas.minMid=rig.minMid;
+  xmas.maxMid=rig.maxMid;
+  xmas.rigW=rig.rigW;
+
+  const pos=getXmasPos(rig,startMid,firstDir);
+  pet.wx=pos.dogWx;pet.y=ny;pet.facing=firstDir;pet.state='xmas';
+  setShowLock('xmas');
+  playBark(false);
+  playSleighBells(true);
+  vibrate(14);
+}
+
+function finishXmas(interrupted=false){
+  if(!xmas.active)return;
+  xmas.active=false;
+  xmas.totalDur=xmas.elapsed;
+  xmas.phase='idle';
+  xmas.vx=0;
+  setShowLock(null);
+  resetPtr();
+  const rig=computeXmasRig(xmas.ny);
+  const pos=getXmasPos(rig,clamp(xmas.midWx,rig.minMid,rig.maxMid),xmas.dir);
+  pet.wx=clampPetWx(pos.dogWx,xmas.ny);
+  pet.y=xmas.ny;pet.twx=pet.wx;pet.ty=pet.y;
+  pet.vx=pet.vy=pet.speed=0;pet.isMoving=false;pet.didTravel=false;pet.gaitPhase=0;
+  pet.scaleX=pet.scaleY=1;pet.velScaleX=pet.velScaleY=0;
+  pet.idleTransitTimer=IDLE_TO_REST_MS/1000;
+  if(!interrupted){
+    stats.mood=clamp(stats.mood+XMAS_CONFIG.MOOD_GAIN,0,100);
+    progress.affection+=2;
+    const m=getFrameMetrics(pet.y,'idle');
+    spawnArrivalSparkles(pet.wx,pet.y*H-(m?m.drawH*.82:105),getDepth(pet.y));
+    saveStats();syncHud();
+  }else{
+    saveStats();
+  }
+  pet.state=resolvePetState();
+  lastT=performance.now();
+}
+
+function updateXmas(dt){
+  const rig=computeXmasRig(xmas.ny);
+  xmas.minMid=rig.minMid;xmas.maxMid=rig.maxMid;xmas.rigW=rig.rigW;
+  xmas.elapsed+=dt;
+  xmas.phaseT+=dt;
+
+  const hScale=Math.max(360,H)/740;
+  const maxSp=155*XMAS_CONFIG.SPEED_MULT*hScale;
+  const groundY=xmas.ny*H;
+  const nRun=dogRun?dogRun.frames.length:8;
+
+  if(xmas.phase==='enter'){
+    const u=clamp(xmas.phaseT/XMAS_CONFIG.ENTER_S,0,1);
+    const eu=eOut(u);
+    xmas.alpha=eu;
+    xmas.enterScale=lerp(.86,1,eu);
+    xmas.vx=0;
+    if(u>=1){
+      xmas.phase='run';xmas.phaseT=0;xmas.alpha=1;xmas.enterScale=1;
+      const pos=getXmasPos(rig,xmas.midWx,xmas.dir);
+      spawnXmasSnow(pos.sleighWx,groundY,xmas.dir,rig.dp,4);
+    }
+  }else if(xmas.phase==='run'){
+    xmas.alpha=1;xmas.enterScale=1;
+    const target=clamp(xmas.legs[xmas.legIdx],rig.minMid,rig.maxMid);
+    const dx=target-xmas.midWx;
+    const dist=Math.abs(dx);
+    const sgn=dx>=0?1:-1;
+    xmas.dir=sgn;
+    const arriveR=Math.max(85,W*.26);
+    const decel=dist<arriveR?Math.max(.14,Math.pow(dist/arriveR,.72)):1;
+    const desiredVx=sgn*maxSp*decel;
+    const accelK=Math.min(1,dt*(Math.abs(desiredVx)>=Math.abs(xmas.vx)?5.4:7.6));
+    xmas.vx+=(desiredVx-xmas.vx)*accelK;
+    const step=xmas.vx*dt;
+    if(Math.abs(step)>=dist||dist<=4.5){
+      xmas.midWx=target;
+      xmas.vx=0;
+      const pos=getXmasPos(rig,xmas.midWx,xmas.dir);
+      spawnDustPuff(pos.dogWx,groundY,rig.dp*.85);
+      spawnXmasSnow(pos.sleighWx,groundY,xmas.dir,rig.dp,5);
+      if(xmas.legIdx<xmas.legs.length-1){
+        xmas.phase='turn';xmas.phaseT=0;
+        xmas.nextDir=xmas.legs[xmas.legIdx+1]>=xmas.midWx?1:-1;
+        xmas.turnFlipped=false;
+      }else{
+        xmas.phase='brake';xmas.phaseT=0;
+      }
+    }else{
+      xmas.midWx=clamp(xmas.midWx+step,rig.minMid,rig.maxMid);
+      // 複用既有 STRIDE_FACTOR 防滑步推進 8 幀序列
+      xmas.gaitPhase=(xmas.gaitPhase+Math.abs(xmas.vx)*(STRIDE_FACTOR/hScale)*dt)%nRun;
+      xmas.snowAcc+=dt*Math.max(.35,Math.abs(xmas.vx)/maxSp);
+      if(xmas.snowAcc>=.036){
+        xmas.snowAcc=0;
+        const pos=getXmasPos(rig,xmas.midWx,xmas.dir);
+        spawnXmasSnow(pos.sleighWx-xmas.dir*rig.sleighHW*.55,groundY,xmas.dir,rig.dp,1);
+        if(Math.random()<.55)spawnXmasSnow(pos.dogWx-xmas.dir*rig.dogHW*.35,groundY,xmas.dir,rig.dp,1);
+      }
+      xmas.bellAcc+=dt;
+      if(xmas.bellAcc>=.78){xmas.bellAcc=0;playSleighBells(false);}
+    }
+  }else if(xmas.phase==='turn'){
+    const u=clamp(xmas.phaseT/XMAS_CONFIG.TURN_S,0,1);
+    xmas.vx=0;
+    if(u>=.45&&!xmas.turnFlipped){
+      xmas.turnFlipped=true;
+      xmas.dir=xmas.nextDir;
+      playBark(false);
+      playSleighBells(true);
+      vibrate(10);
+      const pos=getXmasPos(rig,xmas.midWx,xmas.dir);
+      spawnXmasSnow(pos.sleighWx,groundY,xmas.dir,rig.dp,5);
+    }
+    if(u>=1){
+      xmas.legIdx++;
+      xmas.phase='run';xmas.phaseT=0;xmas.bellAcc=.35;
+    }
+  }else if(xmas.phase==='brake'){
+    const u=clamp(xmas.phaseT/XMAS_CONFIG.BRAKE_S,0,1);
+    xmas.vx*=(1-Math.min(1,dt*10));
+    if(u>=1){
+      xmas.phase='exit';xmas.phaseT=0;
+      playSleighBells(false);
+    }
+  }else if(xmas.phase==='exit'){
+    const u=clamp(xmas.phaseT/XMAS_CONFIG.EXIT_S,0,1);
+    const eu=eIO(u);
+    xmas.alpha=1-eu;
+    xmas.enterScale=lerp(1,.90,eu);
+    xmas.vx=0;
+    if(u>=1){
+      finishXmas(false);
+      return;
+    }
+  }
+
+  // 同步布偶狗與鏡頭位置（複用既有 CAM_SMOOTH，加上速度前瞻避免高速滯後裁切）
+  const pos=getXmasPos(rig,xmas.midWx,xmas.dir);
+  pet.wx=pos.dogWx;pet.y=xmas.ny;pet.facing=xmas.dir;
+  const maxCam=Math.max(0,worldW-W);
+  const lookAhead=xmas.vx/CAM_SMOOTH;
+  const targetCam=clamp(xmas.midWx+lookAhead-W*.5,0,maxCam);
+  cameraX+=(targetCam-cameraX)*(1-Math.exp(-CAM_SMOOTH*dt));
+
+  stepPetSpringAndFx(dt);
+}
+
+function drawXmasSleighAndPerson(sx,groundY,dir,u,alpha,sc,speedRatio){
+  if(alpha<=.01)return{handX:sx,handY:groundY-72*u,prowX:sx+dir*44*u,prowY:groundY-26*u};
+  // 動態雪橇滑軌接觸陰影
+  renderSoftShadow(sx-dir*2*u,groundY-1*u,56*u*sc,10.5*u*sc,.27*alpha);
+
+  const bob=speedRatio>.05?Math.sin(xmas.elapsed*19)*1.3*u*speedRatio:0;
+  const hairWave=Math.sin(xmas.elapsed*15)*4.2*u*speedRatio;
+
+  ctx.save();
+  ctx.globalAlpha=alpha;
+  ctx.translate(sx,groundY+bob);
+  ctx.scale(dir*sc,sc);
+
+  // --- 1. 木質紅底小雪橇與金屬／橡木滑軌（Canvas 2D） ---
+  // 後側滑軌與支撐柱（增加立體感）
+  ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.strokeStyle='#7a4926';ctx.lineWidth=3.4*u;
+  ctx.beginPath();
+  ctx.moveTo(-50*u,-4*u);ctx.lineTo(36*u,-4*u);
+  ctx.bezierCurveTo(50*u,-4*u,56*u,-12*u,53*u,-22*u);
+  ctx.bezierCurveTo(51*u,-28*u,44*u,-28*u,42*u,-23*u);
+  ctx.stroke();
+
+  // 滑軌支架（前／後）
+  ctx.strokeStyle='#a86d38';ctx.lineWidth=3.2*u;
+  ctx.beginPath();
+  ctx.moveTo(-30*u,-4*u);ctx.lineTo(-27*u,-19*u);
+  ctx.moveTo(22*u,-4*u);ctx.lineTo(24*u,-18*u);
+  ctx.stroke();
+
+  // 雪橇內部座椅木板（人影坐於其上）
+  ctx.fillStyle='#8c4324';
+  ctx.beginPath();
+  ctx.roundRect(-36*u,-32*u,42*u,8*u,3*u);
+  ctx.fill();
+  ctx.fillStyle='#b36139';
+  ctx.fillRect(-34*u,-32*u,38*u,3*u);
+
+  // --- 2. 坐姿無五官透明白線條女主人（嚴格沿用 #btn-moment 眼鏡、長髮、長版外套、牛仔褲、球鞋、無五官） ---
+  ctx.save();
+  const lw=Math.max(1.55,2.05*u);
+  const fillTint='rgba(26,18,12,0.24)';
+  const lineCol='rgba(255,252,246,0.95)';
+  ctx.lineCap='round';ctx.lineJoin='round';
+
+  // 先繪極淡暗暖底色輪廓，確保在陽光窗簾、米色沙發、深色書櫃前皆清晰不吃色
+  ctx.fillStyle=fillTint;
+  // 頭＋長髮輪廓底色
+  ctx.beginPath();
+  ctx.moveTo(-26*u,-98*u);
+  ctx.quadraticCurveTo(-29*u,-124*u,-13*u,-136*u);
+  ctx.quadraticCurveTo(3*u,-141*u,8*u,-126*u);
+  ctx.quadraticCurveTo(10*u,-114*u,1*u,-108*u);
+  ctx.lineTo(-2*u,-100*u);
+  ctx.quadraticCurveTo(-15*u,-93*u,-26*u,-98*u);
+  ctx.closePath();ctx.fill();
+  // 上身外套＋坐姿大腿與褲管底色
+  ctx.beginPath();
+  ctx.moveTo(-24*u,-100*u);
+  ctx.lineTo(-6*u,-101*u);
+  ctx.quadraticCurveTo(8*u,-82*u,8*u,-52*u);
+  ctx.lineTo(20*u,-49*u);
+  ctx.quadraticCurveTo(30*u,-47*u,31*u,-35*u);
+  ctx.lineTo(32*u,-22*u);
+  ctx.lineTo(18*u,-22*u);
+  ctx.lineTo(14*u,-37*u);
+  ctx.lineTo(-24*u,-32*u);
+  ctx.quadraticCurveTo(-32*u,-66*u,-24*u,-100*u);
+  ctx.closePath();ctx.fill();
+
+  // 啟用柔和深色外陰影強化白線可視度
+  ctx.strokeStyle=lineCol;
+  ctx.shadowColor='rgba(20,12,8,0.74)';
+  ctx.shadowBlur=4;
+  ctx.lineWidth=lw;
+
+  // 頭型與下巴（完全無眼、無鼻、無口）
+  ctx.beginPath();
+  ctx.arc(-7*u,-123*u,12.5*u,-.55,Math.PI*.72);
+  ctx.stroke();
+
+  // 肩長髮與微飄瀏海
+  ctx.beginPath();
+  ctx.moveTo(4*u,-130*u);
+  ctx.quadraticCurveTo(-6*u,-142*u,-20*u,-134*u);
+  ctx.quadraticCurveTo(-30*u,-122*u,-27*u-hairWave*.6,-102*u);
+  ctx.quadraticCurveTo(-24*u-hairWave,-94*u,-17*u,-96*u);
+  ctx.stroke();
+  // 瀏海分線與內側髮絲
+  ctx.lineWidth=lw*.85;
+  ctx.beginPath();
+  ctx.moveTo(-12*u,-136*u);ctx.quadraticCurveTo(-1*u,-134*u,5*u,-128*u);
+  ctx.moveTo(-17*u,-132*u);ctx.quadraticCurveTo(-21*u,-118*u,-18*u-hairWave*.35,-103*u);
+  ctx.stroke();
+
+  // 圓角矩形細框眼鏡（與 #btn-moment 一致，無眼珠）
+  ctx.lineWidth=lw*.92;
+  ctx.beginPath();
+  ctx.roundRect(-2*u,-127.5*u,9.5*u,6.4*u,2.2*u);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-2*u,-124.5*u);ctx.lineTo(-14*u,-124*u);
+  ctx.stroke();
+
+  // 頸部與長版外套（翻領＋敞開前襟＋內搭衣領）
+  ctx.lineWidth=lw;
+  ctx.beginPath();
+  ctx.moveTo(-12*u,-110*u);ctx.lineTo(-12*u,-101*u);
+  ctx.moveTo(-3*u,-111*u);ctx.lineTo(-3*u,-101*u);
+  ctx.stroke();
+  // 外套背部與肩線
+  ctx.beginPath();
+  ctx.moveTo(-18*u,-101*u);
+  ctx.quadraticCurveTo(-29*u,-82*u,-28*u,-44*u);
+  ctx.quadraticCurveTo(-28*u,-33*u,-16*u,-32*u);
+  ctx.lineTo(6*u,-34*u);
+  ctx.stroke();
+  // 外套前翻領與門襟
+  ctx.beginPath();
+  ctx.moveTo(-13*u,-101*u);ctx.lineTo(-2*u,-92*u);ctx.lineTo(1*u,-101*u);
+  ctx.moveTo(0*u,-98*u);ctx.quadraticCurveTo(9*u,-82*u,9*u,-52*u);
+  ctx.stroke();
+  // 內層襯衫領口細線
+  ctx.lineWidth=lw*.82;
+  ctx.beginPath();
+  ctx.moveTo(-11*u,-98*u);ctx.quadraticCurveTo(-6*u,-94*u,-2*u,-97*u);
+  ctx.stroke();
+
+  // 坐姿牛仔褲（微屈膝＋捲邊褲管）＋低筒球鞋穩踏雪橇底板內側
+  ctx.lineWidth=lw;
+  // 大腿上緣至膝蓋與小腿
+  ctx.beginPath();
+  ctx.moveTo(5*u,-51*u);
+  ctx.lineTo(19*u,-49*u);
+  ctx.quadraticCurveTo(29*u,-47*u,30*u,-36*u);
+  ctx.lineTo(31*u,-26*u);
+  ctx.stroke();
+  // 膝窩與小腿後緣
+  ctx.beginPath();
+  ctx.moveTo(-8*u,-36*u);
+  ctx.lineTo(14*u,-38*u);
+  ctx.lineTo(19*u,-26*u);
+  ctx.stroke();
+  // 牛仔褲捲邊褲口線（露出於雪橇側板上緣上方）
+  ctx.lineWidth=lw*.88;
+  ctx.beginPath();
+  ctx.moveTo(18.5*u,-29.2*u);ctx.lineTo(31.2*u,-29.2*u);
+  ctx.moveTo(19*u,-26.4*u);ctx.lineTo(31.2*u,-26.4*u);
+  ctx.stroke();
+  // 球鞋（厚鞋底＋微翹鞋頭，完整收納於雪橇內側踏板不穿出底緣）
+  ctx.lineWidth=lw;
+  ctx.beginPath();
+  ctx.moveTo(19*u,-26*u);
+  ctx.lineTo(19*u,-20*u);
+  ctx.lineTo(37*u,-20*u);
+  ctx.quadraticCurveTo(40*u,-22.5*u,35*u,-25.5*u);
+  ctx.lineTo(31*u,-26.2*u);
+  ctx.stroke();
+  ctx.lineWidth=lw*.75;
+  ctx.beginPath();
+  ctx.moveTo(19*u,-22*u);ctx.lineTo(37.5*u,-22*u);
+  ctx.stroke();
+
+  // 伸向前方拉握牽繩的雙臂（含外套捲袖與圓形袖扣）
+  ctx.lineWidth=lw;
+  // 後側手臂（微探前）
+  ctx.beginPath();
+  ctx.moveTo(1*u,-92*u);ctx.lineTo(15*u,-79*u);ctx.lineTo(28*u,-75*u);
+  ctx.stroke();
+  // 前側主手臂（微曲肘＋捲袖＋握拳手掌）
+  ctx.beginPath();
+  ctx.moveTo(-13*u,-93*u);
+  ctx.quadraticCurveTo(-12*u,-75*u,-3*u,-71*u);
+  ctx.lineTo(18*u,-74*u);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-4*u,-88*u);
+  ctx.quadraticCurveTo(-2*u,-79*u,3*u,-78*u);
+  ctx.lineTo(19*u,-79*u);
+  ctx.stroke();
+  // 袖口與小圓鈕扣
+  ctx.lineWidth=lw*.82;
+  ctx.beginPath();
+  ctx.moveTo(13*u,-79.5*u);ctx.lineTo(13*u,-72.5*u);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(9.8*u,-75.8*u,1.6*u,0,Math.PI*2);
+  ctx.stroke();
+  // 握住牽繩的圓潤手掌線條
+  ctx.lineWidth=lw;
+  ctx.beginPath();
+  ctx.arc(23.5*u,-76*u,4.4*u,0,Math.PI*2);
+  ctx.stroke();
+  ctx.restore();
+
+  // --- 3. 雪橇前側紅木船身外板（覆蓋於雙腿下半與底部之前，呈現真實坐入感） ---
+  const bodyG=ctx.createLinearGradient(0,-54*u,0,-14*u);
+  bodyG.addColorStop(0,'#d43832');
+  bodyG.addColorStop(.55,'#b52522');
+  bodyG.addColorStop(1,'#841816');
+  ctx.fillStyle=bodyG;
+  ctx.beginPath();
+  ctx.moveTo(-44*u,-52*u);
+  ctx.quadraticCurveTo(-48*u,-32*u,-38*u,-15*u);
+  ctx.lineTo(38*u,-15*u);
+  ctx.quadraticCurveTo(48*u,-18*u,48*u,-34*u);
+  ctx.quadraticCurveTo(43*u,-35*u,36*u,-26*u);
+  ctx.lineTo(16*u,-26*u);
+  ctx.quadraticCurveTo(0*u,-26*u,-12*u,-38*u);
+  ctx.quadraticCurveTo(-26*u,-52*u,-44*u,-52*u);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle='#631010';ctx.lineWidth=1.8*u;ctx.stroke();
+
+  // 金色節慶飾條與上緣滾邊
+  ctx.strokeStyle='#f5cf73';ctx.lineWidth=2.5*u;ctx.lineCap='round';
+  ctx.beginPath();
+  ctx.moveTo(-43*u,-51*u);
+  ctx.quadraticCurveTo(-26*u,-51*u,-12*u,-37*u);
+  ctx.quadraticCurveTo(0*u,-25*u,16*u,-25*u);
+  ctx.lineTo(36*u,-25*u);
+  ctx.quadraticCurveTo(43*u,-33*u,47*u,-33*u);
+  ctx.stroke();
+  // 船身腰部細金裝飾線
+  ctx.strokeStyle='rgba(252,226,148,.85)';ctx.lineWidth=1.5*u;
+  ctx.beginPath();
+  ctx.moveTo(-36*u,-21*u);ctx.lineTo(36*u,-21*u);
+  ctx.stroke();
+  // 小雪花／金星徽飾點綴船側
+  ctx.fillStyle='#ffe394';
+  ctx.beginPath();ctx.arc(-22*u,-31*u,2.4*u,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(10*u,-19*u,1.8*u,0,Math.PI*2);ctx.fill();
+
+  // 前側主滑軌（亮橡木＋暖金反光，緊貼地面 groundY）
+  ctx.strokeStyle='#8e5529';ctx.lineWidth=4.2*u;
+  ctx.beginPath();
+  ctx.moveTo(-48*u,-2.5*u);ctx.lineTo(38*u,-2.5*u);
+  ctx.bezierCurveTo(52*u,-2.5*u,58*u,-11*u,55*u,-21*u);
+  ctx.bezierCurveTo(53*u,-27*u,46*u,-27*u,44*u,-22*u);
+  ctx.stroke();
+  ctx.strokeStyle='#e8bd72';ctx.lineWidth=1.4*u;
+  ctx.beginPath();
+  ctx.moveTo(-46*u,-3.8*u);ctx.lineTo(38*u,-3.8*u);
+  ctx.bezierCurveTo(50*u,-3.8*u,56*u,-11*u,53.5*u,-20*u);
+  ctx.stroke();
+
+  ctx.restore();
+  return{
+    handX:sx+dir*24*u*sc,
+    handY:groundY+bob-76*u*sc,
+    prowX:sx+dir*46*u*sc,
+    prowY:groundY+bob-32*u*sc
+  };
+}
+
+function drawXmasReins(handX,handY,prowX,prowY,dogSx,groundY,dir,rig,alpha,speedRatio){
+  if(alpha<=.01)return;
+  const u=(rig.refW/136)*rig.fit;
+  // 連結點位於布偶狗胸肩背帶位置
+  const hX=dogSx-dir*rig.refW*.04*rig.fit;
+  const hY=groundY-rig.refH*.38*rig.fit;
+  const sag=(1-speedRatio*.78)*15*u+Math.sin(xmas.elapsed*16)*2.0*u*speedRatio;
+
+  ctx.save();
+  ctx.globalAlpha=alpha;
+  ctx.lineCap='round';
+
+  // 先畫細暗底邊再畫暖紅金牽繩，任何亮暗背景皆清楚
+  const drawRope=(x1,y1,cx,cy,x2,y2,w,col)=>{
+    ctx.strokeStyle='rgba(48,22,12,.55)';ctx.lineWidth=w+1.6;
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.quadraticCurveTo(cx,cy,x2,y2);ctx.stroke();
+    ctx.strokeStyle=col;ctx.lineWidth=w;
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.quadraticCurveTo(cx,cy,x2,y2);ctx.stroke();
+  };
+  // 上方主控牽繩（透明女主人手掌 → 狗背帶）
+  drawRope(handX,handY,(handX+hX)*.5,(handY+hY)*.5+sag,hX,hY,2.1*u,'#f6d685');
+  // 下方雪橇拉繩（雪橇前端捲首 → 狗背帶）
+  drawRope(prowX,prowY,(prowX+hX)*.5,(prowY+hY)*.5+sag*.45,hX,hY+5*u,2.3*u,'#cf352e');
+
+  // 狗身胸肩小紅背帶＋小金鈴鐺
+  ctx.strokeStyle='#c92e28';ctx.lineWidth=3.8*u;
+  ctx.beginPath();
+  ctx.moveTo(hX+dir*10*u,hY-6*u);
+  ctx.quadraticCurveTo(hX+dir*1*u,hY+2*u,hX-dir*4*u,hY+11*u);
+  ctx.stroke();
+  ctx.fillStyle='#f8d86b';ctx.strokeStyle='#8f5c14';ctx.lineWidth=1.1*u;
+  ctx.beginPath();ctx.arc(hX+dir*6*u,hY+1*u,3.6*u,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.restore();
+}
+
+function renderXmasScene(){
+  const rig=computeXmasRig(xmas.ny);
+  const pos=getXmasPos(rig,xmas.midWx,xmas.dir);
+  const dogSx=pos.dogWx-cameraX;
+  const sleighSx=pos.sleighWx-cameraX;
+  const groundY=xmas.ny*H;
+  const hScale=Math.max(360,H)/740;
+  const maxSp=155*XMAS_CONFIG.SPEED_MULT*hScale;
+  const speedRatio=clamp(Math.abs(xmas.vx)/Math.max(1,maxSp),0,1);
+  const u=(rig.refW/136)*rig.fit;
+
+  // 1. 雪橇與坐姿透明女主人
+  const anchor=drawXmasSleighAndPerson(sleighSx,groundY,xmas.dir,u,xmas.alpha,xmas.enterScale,speedRatio);
+
+  // 2. 拉雪橇的布偶狗（複用現有 8 幀奔跑序列與單幀 scaleX(-1) 翻轉，停步/進退場用 dog_idle_v2）
+  const useRun=xmas.phase==='run'&&dogRun&&Math.abs(xmas.vx)>18;
+  const f=useRun?dogRun.frames[((xmas.gaitPhase|0)%dogRun.frames.length+dogRun.frames.length)%dogRun.frames.length]:dogSprites.idle;
+  if(f){
+    const refW=dogRun?dogRun.w:dogSprites.idle.bbox.w;
+    const refH=dogRun?dogRun.h:dogSprites.idle.bbox.h;
+    const baseRatio=Math.min((H*.27*rig.dp)/refH,(W*.64)/refW)*rig.fit;
+    const ratio=baseRatio/(f.pxScale||1);
+    // 動態腳底接觸陰影（隨奔跑速度微拉長增強貼地速度感）
+    renderSoftShadow(dogSx-xmas.dir*speedRatio*6*u,groundY-2*rig.dp,rig.refW*.44*rig.fit*(1+speedRatio*.12),12.5*rig.dp*rig.fit,.30);
+    ctx.save();
+    ctx.translate(dogSx,groundY);
+    ctx.scale(xmas.dir*NATIVE_FACING,1);
+    ctx.drawImage(f.canvas,-f.bbox.anchorX*ratio,-f.bbox.anchorY*ratio,f.canvas.width*ratio,f.canvas.height*ratio);
+    ctx.restore();
+  }
+
+  // 3. 動態牽繩與狗胸肩紅金背帶鈴鐺
+  drawXmasReins(anchor.handX,anchor.handY,anchor.prowX,anchor.prowY,dogSx,groundY,xmas.dir,rig,xmas.alpha,speedRatio);
+}
+
+// ===== 8. 互斥狗狗狀態機（moment > xmas > bath/eat/drink > poke > pet > run > idle_transit > rest） =====
 let lastT=performance.now(),rafId=0;
 const pet={
   wx:0,y:.78,twx:0,ty:.78,vx:0,vy:0,speed:0,isMoving:false,didTravel:false,
@@ -1002,6 +1634,7 @@ function isDockedAtBowl(){
 }
 function resolvePetState(){
   if(cuddle.active)return 'moment';
+  if(xmas.active)return 'xmas';
   if(mode==='bath'||rinseState.active)return 'bath';
   if(bowl&&isDockedAtBowl())return bowl.type==='food'?'eat':'drink';
   if(pet.pokeTimer>0)return 'poke';
@@ -1131,6 +1764,7 @@ function resetPtr(){
 addEventListener('blur',resetPtr);
 addEventListener('pagehide',()=>{
   if(cuddle.active||momentLoading)finishCuddle(true);
+  if(xmas.active)finishXmas(true);
   resetPtr();saveStats();
   clearTimeout(rsTm);clearTimeout(oriTm);clearTimeout(kissTm);
   if(bgmObjUrl){URL.revokeObjectURL(bgmObjUrl);bgmObjUrl=null;}
@@ -1138,6 +1772,7 @@ addEventListener('pagehide',()=>{
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
     if(cuddle.active||momentLoading)finishCuddle(true);
+    if(xmas.active)finishXmas(true);
     resetPtr();saveStats();
     bgmEl?.pause();
     if(audioCtx?.state==='running')audioCtx.suspend().catch(()=>{});
@@ -1150,7 +1785,7 @@ document.addEventListener('visibilitychange',()=>{
   }
 });
 canvas.addEventListener('pointerdown',e=>{
-  if(momentActive||momentLoading||ptrId!==null)return;
+  if(isBusyShow()||ptrId!==null)return;
   ptrId=e.pointerId;try{canvas.setPointerCapture(ptrId);}catch{}
   unlockAudio();
   const r=canvas.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
@@ -1159,7 +1794,7 @@ canvas.addEventListener('pointerdown',e=>{
   if(mode==='toy'){wand.active=true;wand.wx=px+cameraX;wand.y=py/H;}
 });
 canvas.addEventListener('pointermove',e=>{
-  if(momentActive||e.pointerId!==ptrId)return;
+  if(isBusyShow()||e.pointerId!==ptrId)return;
   const r=canvas.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
   const dx=px-downX,dy=py-downY,step=Math.hypot(dx,dy);
   movedDist+=step;downX=px;downY=py;
@@ -1200,7 +1835,7 @@ canvas.addEventListener('pointermove',e=>{
 canvas.addEventListener('pointerup',e=>{
   if(e.pointerId!==ptrId)return;
   resetPtr();
-  if(momentActive||rinseState.active)return;
+  if(isBusyShow()||rinseState.active)return;
   const r=canvas.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
   if(mode==='toy'){
     if(didPet){recordBehavior('pet');return;}
@@ -1232,6 +1867,7 @@ canvas.addEventListener('pointerup',e=>{
 canvas.addEventListener('pointercancel',e=>{
   if(e.pointerId===ptrId)resetPtr();
   if(cuddle.active||momentLoading)finishCuddle(true);
+  if(xmas.active)finishXmas(true);
 });
 canvas.addEventListener('lostpointercapture',e=>{if(e.pointerId===ptrId)resetPtr();});
 
@@ -1256,11 +1892,15 @@ $('hud-top').addEventListener('click',e=>{
   }
 });
 btnMoment.addEventListener('click',()=>{
-  if(momentActive||momentLoading)return;
+  if(isBusyShow())return;
   unlockAudio();playPop();startCuddle();
 });
+btnXmas.addEventListener('click',()=>{
+  if(isBusyShow())return;
+  unlockAudio();playPop();startXmas();
+});
 $('hud-bottom').addEventListener('click',e=>{
-  if(momentActive||momentLoading)return;
+  if(isBusyShow())return;
   const b=e.target.closest('.act');if(!b)return;
   unlockAudio();playPop();vibrate(8);
   if(b.id==='btn-feed'){setMode('normal');bowl={type:'food',wx:pet.wx,y:.84,bites:4,sc:1,emptyT:0};dockPetToBowl();}
@@ -1270,7 +1910,7 @@ $('hud-bottom').addEventListener('click',e=>{
   else if(b.id==='btn-roam'){pet.roam=!pet.roam;b.classList.toggle('active',pet.roam);pet.roamTimer=.2;}
 });
 $('btn-rinse').addEventListener('click',e=>{
-  if(momentActive||rinseState.active)return;
+  if(isBusyShow()||rinseState.active)return;
   unlockAudio();playSplash(.24);vibrate(14);
   rinseState.active=true;rinseState.timer=0;rinseState.manual=false;
   rinseState.wx=pet.wx;rinseState.y=pet.y-.14;
@@ -1288,6 +1928,7 @@ function syncHud(){
 let eatT=0,saveT=0;
 function update(dt){
   if(cuddle.active){updateCuddle(dt);return;}
+  if(xmas.active){updateXmas(dt);return;}
   if(!petReady)return;
   stats.hunger=clamp(stats.hunger-dt*.025,0,100);
   stats.thirst=clamp(stats.thirst-dt*.032,0,100);
@@ -1427,6 +2068,7 @@ function stepPetSpringAndFx(dt){
     else if(e.k==='ripple')e.r=Math.min(e.maxR,e.r+34*dt);
     else if(e.k==='glowRipple'||e.k==='patArc'||e.k==='dust')e.r+=(e.maxR-e.r)*Math.min(1,dt*7.2);
     else if(e.k==='sparkle'){e.wx+=e.vx*dt;e.y+=e.vy*dt;e.vx*=Math.max(0,1-dt*2.4);e.vy*=Math.max(0,1-dt*1.8);e.rot+=dt*1.8;}
+    else if(e.k==='snow'){e.wx+=e.vx*dt;e.y+=e.vy*dt;e.vx*=Math.max(0,1-dt*1.6);e.rot+=e.vr*dt;}
   }
 }
 
@@ -1560,6 +2202,21 @@ function renderEffects(){
       }
       ctx.closePath();ctx.fill();
     }
+    else if(e.k==='snow'){
+      const r=e.r;
+      ctx.translate(sx,e.y);ctx.rotate(e.rot);
+      ctx.shadowColor='rgba(195,235,255,.85)';ctx.shadowBlur=6;
+      ctx.strokeStyle='rgba(255,255,255,.94)';ctx.lineWidth=Math.max(1.1,r*.28);ctx.lineCap='round';
+      ctx.beginPath();
+      for(let j=0;j<3;j++){
+        const ang=(j*Math.PI)/3;
+        ctx.moveTo(-Math.cos(ang)*r,-Math.sin(ang)*r);
+        ctx.lineTo(Math.cos(ang)*r,Math.sin(ang)*r);
+      }
+      ctx.stroke();
+      ctx.fillStyle='rgba(255,255,255,.95)';
+      ctx.beginPath();ctx.arc(0,0,r*.26,0,Math.PI*2);ctx.fill();
+    }
     ctx.restore();
   }
 }
@@ -1572,6 +2229,7 @@ function render(){
     ctx.drawImage(bgCache,srcX,0,srcW,bgCache.height,0,0,W,H);
   }
   if(cuddle.active){renderCuddleScene();renderEffects();return;}
+  if(xmas.active){renderXmasScene();renderEffects();return;}
   const m=getFrameMetrics();
   if(bowl&&bowl.y<=pet.y){renderBowl();renderPet(m);}else{renderPet(m);if(bowl)renderBowl();}
   renderEffects();
