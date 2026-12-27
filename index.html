@@ -100,7 +100,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 </div>
 <div id="install-modal" class="fc">
 <div class="mc">
-<h3><span>📲 安裝「鹿角小屋」</span><span style="font-size:11px;color:#8c6e54">v2.7.1</span></h3>
+<h3><span>📲 安裝「鹿角小屋」</span><span style="font-size:11px;color:#8c6e54">v2.7.2</span></h3>
 <div id="diag-info" class="db">正在檢查離線與媒體狀態...</div>
 <div style="font-size:12px;color:#5a4230"><b>Brave / Chrome 安裝：</b><br>點瀏覽器選單 <b>⋮</b> →「<b>安裝應用程式</b>」即可全螢幕離線啟動；更新後若畫面異常請點下方清快取。</div>
 <div class="ma"><button id="btn-force-refresh" class="mb s" type="button">🔄 清快取更新</button><button id="btn-close-modal" class="mb p" type="button">知道了</button></div>
@@ -132,7 +132,7 @@ const POKE_MAX_MOVE_PX = 12;    // 判定為「戳狗」的最大滑動距離上
 const MAX_DT           = 0.05;  // 單幀最大時間步長 (s)，防背景切換回來瞬移或數值暴扣
 
 const CFG={
-  VER:'2.7.1',
+  VER:'2.7.2',
   SAVE_KEY:'antler_house_pet_v2',
   LEGACY_KEY:'doll_house_pet_v1', // 僅供舊版單向遷移讀取，寫入一律使用 SAVE_KEY
   PROP_TOL:22,
@@ -1045,15 +1045,14 @@ const XMAS_CONFIG={
   TURN_S:0.28,           // 端點平順折返翻轉時長
   BRAKE_S:0.28,          // 回到起點煞車減速緩衝
   EXIT_S:0.24,           // 退場淡出時長（200–250ms）
-  SPEED_MULT:1.88,       // 雪橇巡航速度倍率
-  BOOST_MULT:2.55,       // 抖動韁繩催促期間加速倍率（步頻同步提升）
-  STRIDE_BOOST:1.25,     // 抖動韁繩期間額外步頻推進係數
-  SHAKE_HZ:15.5,         // 雙手高頻短幅抖動韁繩頻率（Hz）
-  SHAKE_DUR_S:0.95,      // 單次抖動催促持續時間（s）
-  SHAKE_COOLDOWN_S:0.85, // 兩次抖動催促之間巡航間隔（s）
+  SPEED_MULT:1.90,       // 雪橇滑行中段巡航倍率
+  BOOST_MULT:2.42,       // 起跑／折返前催促加速倍率（步頻同步提升）
+  STRIDE_BOOST:1.22,     // 催促加速期間額外步頻推進係數
+  SHAKE_PERIOD_S:0.38,   // 單次「輕拉 → 放鬆」節奏週期（約 0.30–0.45s）
+  SHAKE_PULSES:2,        // 每次催促執行 2 下有間隔輕拉（0.76s）
   MOOD_GAIN:6,           // 演出完成心情加分
   MARGIN_X:16,           // 左右端點安全留白（px，確保狗鼻與雪橇尾端零裁切）
-  // 統一 sledAnchor 歸一化座標（對應 xmas_sleigh_rider.webp 504×640）
+  // 統一 sledAnchor 歸一化座標（對應 xmas_sleigh_rider.webp 504×640，維持原對齊不變）
   aspect:504/640,
   groundYNorm:0.9873,
   handsRect:{x:0.5677,y:0.3122,w:0.1823,h:0.1155},
@@ -1065,9 +1064,9 @@ const XMAS_CONFIG={
 const xmas={
   active:false,phase:'idle',phaseT:0,elapsed:0,totalDur:0,
   ny:.79,originMid:0,midWx:0,vx:0,dir:1,
-  legs:[],legIdx:0,legT:0,
+  legs:[],legIdx:0,legT:0,legDist:0,launchUrged:false,preTurnUrged:false,
   gaitPhase:0,alpha:0,enterScale:1,
-  shakeTimer:0,shakeCooldown:0,shakeEnv:0,shakePhase:0,urgeCount:0,
+  shakeTimer:0,shakeDur:0,shakeEnv:0,shakeBeatU:0,shakePull:0,urgeCount:0,
   snowAcc:0,bellAcc:0,
   minMid:0,maxMid:0,rigW:0
 };
@@ -1112,13 +1111,22 @@ function getXmasPos(rig,midWx=xmas.midWx,dir=xmas.dir){
 }
 
 function getSledAnchor(rig,sleighSx,groundY,speedRatio,shakeEnv){
-  // 雪橇本體、坐姿人影、獨立抖動雙手與雙金色韁繩共用同一組 sledAnchor／bobY／scale／cameraX
-  const bobAmp=(1.15+shakeEnv*.95)*(rig.sledH/218);
-  const bobY=speedRatio>.05?Math.sin(xmas.elapsed*(18+shakeEnv*6))*bobAmp*speedRatio:0;
+  // 雪橇本體、坐姿人影、雙手與雙金韁繩共用同一組 sledAnchor／bobY／scale／cameraX
+  // 中段維持溫和自然路面微顛簸（約 1.1 Hz），保留滑行呼吸感
+  const bobAmp=(1.25+shakeEnv*.45)*(rig.sledH/218);
+  const bobY=speedRatio>.05?Math.sin(xmas.elapsed*6.8)*bobAmp*speedRatio:0;
   return{
     sx:sleighSx,groundY,w:rig.sledW,h:rig.sledH,bobY,
     scale:xmas.enterScale,dir:xmas.dir,groundYNorm:XMAS_CONFIG.groundYNorm
   };
+}
+
+function evalReinPullPulse(u){
+  // 單次 0.38s 節奏曲線：0.00–0.28 輕拉上揚 → 0.28–0.58 柔和回放 → 0.58–1.00 自然放鬆停頓
+  if(u<.28)return eOut(u/.28);
+  if(u<.58)return lerp(1,-.16,eIO((u-.28)/.30));
+  if(u<.80)return lerp(-.16,0,(u-.58)/.22);
+  return 0;
 }
 
 function spawnXmasSnow(wx,py,dir,dp=1,burst=1,goldBoost=false){
@@ -1193,13 +1201,17 @@ async function startXmas(){
   xmas.legs=legs;
   xmas.legIdx=0;
   xmas.legT=0;
+  xmas.legDist=Math.abs(legs[0]-startMid);
+  xmas.launchUrged=false;
+  xmas.preTurnUrged=false;
   xmas.gaitPhase=0;
   xmas.alpha=0;
   xmas.enterScale=.86;
   xmas.shakeTimer=0;
-  xmas.shakeCooldown=.26;
+  xmas.shakeDur=XMAS_CONFIG.SHAKE_PERIOD_S*XMAS_CONFIG.SHAKE_PULSES;
   xmas.shakeEnv=0;
-  xmas.shakePhase=0;
+  xmas.shakeBeatU=0;
+  xmas.shakePull=0;
   xmas.urgeCount=0;
   xmas.snowAcc=0;
   xmas.bellAcc=0;
@@ -1221,7 +1233,7 @@ function finishXmas(interrupted=false){
   xmasLoading=false;
   xmas.totalDur=xmas.elapsed;
   xmas.phase='idle';
-  xmas.vx=0;xmas.shakeTimer=0;xmas.shakeEnv=0;
+  xmas.vx=0;xmas.shakeTimer=0;xmas.shakeEnv=0;xmas.shakePull=0;
   setShowLock(null);
   resetPtr();
   const rig=computeXmasRig(xmas.ny);
@@ -1244,6 +1256,17 @@ function finishXmas(interrupted=false){
   lastT=performance.now();
 }
 
+function triggerXmasUrge(rig,groundY){
+  xmas.shakeDur=XMAS_CONFIG.SHAKE_PERIOD_S*XMAS_CONFIG.SHAKE_PULSES;
+  xmas.shakeTimer=xmas.shakeDur;
+  xmas.shakeBeatU=0;
+  xmas.urgeCount++;
+  playSleighBells(true);
+  vibrate(8);
+  const pos=getXmasPos(rig,xmas.midWx,xmas.dir);
+  spawnXmasSnow(pos.sleighWx,groundY,xmas.dir,rig.dp,4,true);
+}
+
 function updateXmas(dt){
   const rig=computeXmasRig(xmas.ny);
   xmas.minMid=rig.minMid;xmas.maxMid=rig.maxMid;xmas.rigW=rig.rigW;
@@ -1261,10 +1284,11 @@ function updateXmas(dt){
     const eu=eOut(u);
     xmas.alpha=eu;
     xmas.enterScale=lerp(.86,1,eu);
-    xmas.vx=0;xmas.shakeEnv=0;
+    xmas.vx=0;xmas.shakeEnv=0;xmas.shakePull=0;
     if(u>=1){
       xmas.phase='run';xmas.phaseT=0;xmas.legT=0;xmas.alpha=1;xmas.enterScale=1;
-      xmas.shakeCooldown=.22;
+      xmas.legDist=Math.abs(xmas.legs[0]-xmas.midWx);
+      xmas.launchUrged=false;xmas.preTurnUrged=false;
       const pos=getXmasPos(rig,xmas.midWx,xmas.dir);
       spawnXmasSnow(pos.sleighWx,groundY,xmas.dir,rig.dp,4,false);
     }
@@ -1276,44 +1300,48 @@ function updateXmas(dt){
     const dist=Math.abs(dx);
     const sgn=dx>=0?1:-1;
     xmas.dir=sgn;
+    const hasNextTurn=xmas.legIdx<xmas.legs.length-1;
 
-    // 抖動韁繩催促布偶狗跑快一點：衝刺段與折返前自動觸發高頻短幅抖動
+    // 僅在「起跑加速」與「折返前」觸發有間隔的 0.38s 輕拉放鬆節奏；滑行中段穩住韁繩保留呼吸感
+    if(xmas.shakeTimer<=0){
+      if(!xmas.launchUrged&&xmas.legT>=.12&&xmas.legDist>240){
+        xmas.launchUrged=true;
+        triggerXmasUrge(rig,groundY);
+      }else if(hasNextTurn&&!xmas.preTurnUrged&&xmas.legDist>420&&dist<=350&&dist>=155){
+        xmas.preTurnUrged=true;
+        triggerXmasUrge(rig,groundY);
+      }
+    }
+
     if(xmas.shakeTimer>0){
       xmas.shakeTimer=Math.max(0,xmas.shakeTimer-dt);
-      const uS=1-(xmas.shakeTimer/XMAS_CONFIG.SHAKE_DUR_S);
-      const rampIn=clamp(uS/.14,0,1),rampOut=clamp((1-uS)/.20,0,1);
+      const elapsedS=xmas.shakeDur-xmas.shakeTimer;
+      const uAll=clamp(elapsedS/Math.max(.01,xmas.shakeDur),0,1);
+      const rampIn=clamp(uAll/.12,0,1),rampOut=clamp((1-uAll)/.18,0,1);
       xmas.shakeEnv=Math.min(rampIn,rampOut);
-      xmas.shakePhase+=dt*XMAS_CONFIG.SHAKE_HZ*Math.PI*2;
-      if(dist<95)xmas.shakeTimer=Math.min(xmas.shakeTimer,.12);
+      xmas.shakeBeatU=(elapsedS%XMAS_CONFIG.SHAKE_PERIOD_S)/XMAS_CONFIG.SHAKE_PERIOD_S;
+      xmas.shakePull=evalReinPullPulse(xmas.shakeBeatU)*xmas.shakeEnv;
+      if(dist<88)xmas.shakeTimer=Math.min(xmas.shakeTimer,.12);
     }else{
-      xmas.shakeEnv=Math.max(0,xmas.shakeEnv-dt*6.5);
-      if(xmas.shakeCooldown>0)xmas.shakeCooldown-=dt;
-      else if(dist>155){
-        xmas.shakeTimer=XMAS_CONFIG.SHAKE_DUR_S;
-        xmas.shakeCooldown=XMAS_CONFIG.SHAKE_COOLDOWN_S;
-        xmas.urgeCount++;
-        playSleighBells(true);
-        vibrate(8);
-        const pos=getXmasPos(rig,xmas.midWx,xmas.dir);
-        spawnXmasSnow(pos.sleighWx,groundY,xmas.dir,rig.dp,4,true);
-      }
+      xmas.shakeEnv=Math.max(0,xmas.shakeEnv-dt*4.8);
+      xmas.shakePull*=Math.max(0,1-dt*10);
     }
 
     const activeMaxSp=lerp(cruiseSp,boostSp,xmas.shakeEnv);
     const arriveR=Math.max(88,W*.26);
     const decel=dist<arriveR?Math.max(.14,Math.pow(dist/arriveR,.72)):1;
     const desiredVx=sgn*activeMaxSp*decel;
-    const accelK=Math.min(1,dt*(Math.abs(desiredVx)>=Math.abs(xmas.vx)?6.2:7.8));
+    const accelK=Math.min(1,dt*(Math.abs(desiredVx)>=Math.abs(xmas.vx)?5.6:7.4));
     xmas.vx+=(desiredVx-xmas.vx)*accelK;
     const step=xmas.vx*dt;
 
     if(Math.abs(step)>=dist||dist<=4.5){
       xmas.midWx=target;
-      xmas.vx=0;xmas.shakeTimer=0;xmas.shakeEnv=0;
+      xmas.vx=0;xmas.shakeTimer=0;xmas.shakeEnv=0;xmas.shakePull=0;
       const pos=getXmasPos(rig,xmas.midWx,xmas.dir);
       spawnDustPuff(pos.dogWx,groundY,rig.dp*.85);
       spawnXmasSnow(pos.sleighWx,groundY,xmas.dir,rig.dp,5,false);
-      if(xmas.legIdx<xmas.legs.length-1){
+      if(hasNextTurn){
         xmas.phase='turn';xmas.phaseT=0;
         xmas.nextDir=xmas.legs[xmas.legIdx+1]>=xmas.midWx?1:-1;
         xmas.turnFlipped=false;
@@ -1322,25 +1350,25 @@ function updateXmas(dt){
       }
     }else{
       xmas.midWx=clamp(xmas.midWx+step,rig.minMid,rig.maxMid);
-      // 複用既有 STRIDE_FACTOR，抖動韁繩加速期間同步提高步頻
+      // 複用既有 STRIDE_FACTOR，催促加速期間同步提高步頻
       const strideMult=1+(XMAS_CONFIG.STRIDE_BOOST-1)*xmas.shakeEnv;
       xmas.gaitPhase=(xmas.gaitPhase+Math.abs(xmas.vx)*(STRIDE_FACTOR/hScale)*strideMult*dt)%nRun;
-      const spNorm=clamp(Math.abs(xmas.vx)/Math.max(1,cruiseSp),.35,1.45);
-      xmas.snowAcc+=dt*(spNorm+xmas.shakeEnv*.55);
-      if(xmas.snowAcc>=.036){
+      const spNorm=clamp(Math.abs(xmas.vx)/Math.max(1,cruiseSp),.35,1.40);
+      xmas.snowAcc+=dt*(spNorm+xmas.shakeEnv*.45);
+      if(xmas.snowAcc>=.038){
         xmas.snowAcc=0;
         const pos=getXmasPos(rig,xmas.midWx,xmas.dir);
         spawnXmasSnow(pos.sleighWx-xmas.dir*rig.sleighHW*.52,groundY,xmas.dir,rig.dp,1,xmas.shakeEnv>.35);
-        if(Math.random()<(xmas.shakeEnv>.35?.75:.50)){
+        if(Math.random()<(xmas.shakeEnv>.35?.70:.48)){
           spawnXmasSnow(pos.dogWx-xmas.dir*rig.dogHW*.38,groundY,xmas.dir,rig.dp,1,xmas.shakeEnv>.35);
         }
       }
-      xmas.bellAcc+=dt*(1+xmas.shakeEnv*.65);
-      if(xmas.bellAcc>=.74){xmas.bellAcc=0;playSleighBells(false);}
+      xmas.bellAcc+=dt*(1+xmas.shakeEnv*.45);
+      if(xmas.bellAcc>=.82){xmas.bellAcc=0;playSleighBells(false);}
     }
   }else if(xmas.phase==='turn'){
     const u=clamp(xmas.phaseT/XMAS_CONFIG.TURN_S,0,1);
-    xmas.vx=0;xmas.shakeEnv=0;
+    xmas.vx=0;xmas.shakeEnv=0;xmas.shakePull=0;
     if(u>=.45&&!xmas.turnFlipped){
       xmas.turnFlipped=true;
       xmas.dir=xmas.nextDir;
@@ -1352,12 +1380,15 @@ function updateXmas(dt){
     }
     if(u>=1){
       xmas.legIdx++;xmas.legT=0;
-      xmas.phase='run';xmas.phaseT=0;xmas.shakeCooldown=.26;xmas.bellAcc=.35;
+      xmas.legDist=Math.abs(xmas.legs[xmas.legIdx]-xmas.midWx);
+      xmas.launchUrged=false;xmas.preTurnUrged=false;
+      xmas.phase='run';xmas.phaseT=0;xmas.bellAcc=.40;
     }
   }else if(xmas.phase==='brake'){
     const u=clamp(xmas.phaseT/XMAS_CONFIG.BRAKE_S,0,1);
     xmas.vx*=(1-Math.min(1,dt*10));
-    xmas.shakeEnv=Math.max(0,xmas.shakeEnv-dt*8);
+    xmas.shakeEnv=Math.max(0,xmas.shakeEnv-dt*6);
+    xmas.shakePull*=Math.max(0,1-dt*10);
     if(u>=1){
       xmas.phase='exit';xmas.phaseT=0;
       playSleighBells(false);
@@ -1367,7 +1398,7 @@ function updateXmas(dt){
     const eu=eIO(u);
     xmas.alpha=1-eu;
     xmas.enterScale=lerp(1,.90,eu);
-    xmas.vx=0;xmas.shakeEnv=0;
+    xmas.vx=0;xmas.shakeEnv=0;xmas.shakePull=0;
     if(u>=1){
       finishXmas(false);
       return;
@@ -1391,12 +1422,12 @@ function drawXmasSleighAndPerson(anchor,alpha,speedRatio,shakeEnv){
   const hn=XMAS_CONFIG.handNearGrip,hf=XMAS_CONFIG.handFarGrip;
   const pivX=(hp.x-.5)*w,pivY=(hp.y-groundYNorm)*h;
 
-  // 高頻短幅上下＋前後微抖動（催促布偶狗加速）
-  const flickUp=Math.sin(xmas.shakePhase);
-  const flickPull=Math.cos(xmas.shakePhase*.5);
-  const hdx=flickPull*w*.022*shakeEnv;
-  const hdy=-flickUp*h*.026*shakeEnv;
-  const hrot=-flickUp*.165*shakeEnv;
+  // 滑行中段穩住韁繩（僅極輕微跟隨每 2 步呼吸微動）；起跑與折返前呈現 0.38s 輕拉放鬆節奏
+  const strideSway=Math.sin(xmas.gaitPhase*Math.PI*.5)*speedRatio;
+  const pull=xmas.shakePull;
+  const hdx=-pull*w*.018;
+  const hdy=-pull*h*.026+strideSway*h*.004;
+  const hrot=-pull*.155+strideSway*.018;
 
   const handToScreen=(nx,ny)=>{
     const rx=(nx-hp.x)*w,ry=(ny-hp.y)*h;
@@ -1426,7 +1457,7 @@ function drawXmasSleighAndPerson(anchor,alpha,speedRatio,shakeEnv){
     ctx.drawImage(xmasAssets.body,-w*.5,-groundYNorm*h,w,h);
     ctx.restore();
 
-    // 獨立雙手握繩層：沿同一組 sledAnchor 繞手腕支點高頻抖動
+    // 獨立雙手握繩層：沿同一組 sledAnchor 繞手腕支點依 0.38s 節奏輕拉放鬆
     if(xmasAssets.hands){
       ctx.save();
       ctx.translate(pivX+hdx,pivY+hdy);
@@ -1437,23 +1468,23 @@ function drawXmasSleighAndPerson(anchor,alpha,speedRatio,shakeEnv){
       ctx.restore();
     }
 
-    // 抖動韁繩催促瞬間於手部前方呈現輕巧金白微動弧線，強化「催促跑快一點」手感
-    if(shakeEnv>.35){
-      const spA=clamp((shakeEnv-.35)/.65,0,1)*(.55+.45*Math.abs(flickUp));
-      const mx=(hf.x-.5)*w+hdx+w*.055,my=(hf.y-groundYNorm)*h+hdy;
+    // 僅於每次輕拉波峰瞬間（pull > 0.35）柔和浮現金白微動弧線，放鬆間隔與滑行中段完全收斂
+    if(pull>.35){
+      const spA=clamp((pull-.35)/.65,0,1);
+      const mx=(hf.x-.5)*w+hdx+w*.052,my=(hf.y-groundYNorm)*h+hdy;
       ctx.save();
-      ctx.globalAlpha=alpha*spA*.85;
+      ctx.globalAlpha=alpha*spA*.82;
       ctx.strokeStyle='rgba(255,244,196,.95)';
       ctx.shadowColor='rgba(255,214,102,.85)';
       ctx.shadowBlur=6;
-      ctx.lineWidth=Math.max(1.4,w*.011);
+      ctx.lineWidth=Math.max(1.35,w*.010);
       ctx.lineCap='round';
       ctx.beginPath();
-      ctx.arc(mx,my,w*.052,-.78,.68);
+      ctx.arc(mx,my,w*.050,-.72,.62);
       ctx.stroke();
-      ctx.lineWidth=Math.max(1.1,w*.008);
+      ctx.lineWidth=Math.max(1.05,w*.0075);
       ctx.beginPath();
-      ctx.arc(mx+w*.022,my-h*.008,w*.076,-.58,.48);
+      ctx.arc(mx+w*.022,my-h*.008,w*.072,-.54,.44);
       ctx.stroke();
       ctx.restore();
     }
@@ -1475,8 +1506,12 @@ function drawXmasReins(handNear,handFar,dogSx,groundY,dir,rig,alpha,speedRatio,s
   const nearEndX=dogSx-dir*rig.refW*.04*rig.fit;
   const nearEndY=groundY-rig.refH*.36*rig.fit;
 
-  const baseSag=(1-speedRatio*.72)*13*u;
-  const waveAmp=(7.8*shakeEnv+1.1*speedRatio)*u;
+  // 滑行中段保留自然微垂弧與每 2 步柔和起伏；催促輕拉時送出單道流暢波浪
+  const pullTension=Math.max(0,xmas.shakePull);
+  const baseSag=(1-speedRatio*.58-pullTension*.24)*13.5*u;
+  const strideWavePhase=xmas.gaitPhase*Math.PI*.5;
+  const urgeWaveAmp=6.8*shakeEnv*u;
+  const glideWaveAmp=1.65*speedRatio*u;
   const N=18;
 
   const drawWavyGoldRein=(p1,x2,y2,phaseOffset,sagScale,width)=>{
@@ -1487,8 +1522,10 @@ function drawXmasReins(handNear,handFar,dogSx,groundY,dir,rig,alpha,speedRatio,s
       const s=i/N;
       const env=Math.sin(s*Math.PI);
       const sag=4*s*(1-s)*baseSag*sagScale;
-      // 由雙手向布偶狗傳遞的張力波浪起伏（起終點鎖死為 0 嚴絲合縫）
-      const wave=Math.sin(s*Math.PI*2.6-xmas.shakePhase+phaseOffset)*(1-s*.42)*env*waveAmp;
+      // 催促波浪（跟隨 0.38s 輕拉放鬆節拍）＋ 滑行中段對齊布偶狗每 2 步一次的自然起伏
+      const urgeWave=Math.sin(s*Math.PI*1.65-xmas.shakeBeatU*Math.PI*2.0+phaseOffset)*(1-s*.35)*env*urgeWaveAmp;
+      const glideWave=Math.sin(s*Math.PI-strideWavePhase+phaseOffset)*env*glideWaveAmp;
+      const wave=urgeWave+glideWave;
       pts.push({
         x:p1.x+dx*s+nx*wave,
         y:p1.y+dy*s+sag+ny*wave
@@ -1505,7 +1542,7 @@ function drawXmasReins(handNear,handFar,dogSx,groundY,dir,rig,alpha,speedRatio,s
     // 2. 主金屬金繩
     ctx.strokeStyle='#f3bc3c';ctx.lineWidth=width;trace();
     // 3. 亮金高光細線
-    ctx.strokeStyle=shakeEnv>.35?'rgba(255,250,214,.95)':'rgba(255,240,176,.80)';
+    ctx.strokeStyle=pullTension>.35?'rgba(255,250,214,.95)':'rgba(255,240,176,.80)';
     ctx.lineWidth=Math.max(.85,width*.36);trace();
   };
 
@@ -1514,7 +1551,7 @@ function drawXmasReins(handNear,handFar,dogSx,groundY,dir,rig,alpha,speedRatio,s
   ctx.lineCap='round';ctx.lineJoin='round';
 
   // 後側（上方）金色韁繩
-  drawWavyGoldRein(handFar,farEndX,farEndY,0.45,.82,2.1*u);
+  drawWavyGoldRein(handFar,farEndX,farEndY,0.35,.82,2.1*u);
   // 前側（下方）金色韁繩
   drawWavyGoldRein(handNear,nearEndX,nearEndY,0.0,1.0,2.35*u);
 
