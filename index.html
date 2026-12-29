@@ -53,6 +53,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .act{position:relative;flex:1;border-radius:18px;color:#5a4230;padding:9px 2px 7px;font-size:11px;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;transition:transform .1s,background .18s,opacity .2s}
 .act svg{width:24px;height:24px}
 .act.active{background:linear-gradient(180deg,#f5d89e 0%,#e4b464 100%);color:#4a2f14;border-color:#fff6e0}
+.act.locked{opacity:.48;pointer-events:none}
 #install-modal{position:absolute;inset:0;z-index:28;opacity:0;pointer-events:none;transition:opacity .25s ease;background:rgba(20,14,10,.68);padding:20px}
 #install-modal.active{opacity:1;pointer-events:auto}
 .mc{width:min(100%,340px);border-radius:20px;padding:18px;color:#4a3525;background:rgba(255,251,246,.96);box-shadow:0 12px 32px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.55}
@@ -73,6 +74,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 <svg style="display:none" aria-hidden="true">
 <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 2.5S5 10.3 5 15a7 7 0 0 0 14 0c0-4.7-7-12.5-7-12.5z"/></symbol>
 <symbol id="i-paw" viewBox="0 0 24 24"><circle cx="7" cy="9.5" r="2.2"/><circle cx="10.5" cy="6.5" r="2.2"/><circle cx="14.5" cy="6.8" r="2.2"/><circle cx="17.5" cy="10" r="2"/><path d="M12 11.2c-3.1 0-5.4 2.4-5.4 4.8 0 1.8 1.4 3 3.3 3 1.1 0 1.6-.4 2.1-.4s1 .4 2.1.4c1.9 0 3.3-1.2 3.3-3 0-2.4-2.3-4.8-5.4-4.8z"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.4 14.9A7.8 7.8 0 0 1 9.1 4.6a8.2 8.2 0 1 0 10.3 10.3z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.8"/><path d="M12 2.5v2.4M12 19.1v2.4M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></symbol>
 </svg>
 <div id="app">
 <canvas id="game"></canvas>
@@ -95,12 +98,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 <button class="act glass" id="btn-feed" type="button"><span class="ad fc" id="dot-hunger">!</span><svg viewBox="0 0 24 24" fill="#8c6239"><path d="M7 3v7a2.5 2.5 0 0 0 2 2.45V21h2v-8.55A2.5 2.5 0 0 0 13 10V3h-1.6v5.5h-1V3H8.6v5.5h-1V3H7zm9.5 0c-1.8 0-3 1.9-3 4.5 0 1.9.8 3.5 2 4.1V21h2v-9.4c1.2-.6 2-2.2 2-4.1 0-2.6-1.2-4.5-3-4.5z"/></svg><span>餵飯</span></button>
 <button class="act glass" id="btn-water" type="button"><span class="ad fc" id="dot-thirst">!</span><svg viewBox="0 0 24 24" fill="#38a6e8"><use href="#i-drop"/></svg><span>喝水</span></button>
 <button class="act glass" id="btn-bath" type="button"><span class="ad fc" id="dot-clean">!</span><svg viewBox="0 0 24 24" fill="#8c6239"><path d="M7 7a2 2 0 1 1 3.7-1H11v1h1.5V6a3.5 3.5 0 0 0-7 0v6H3.5v2h1a4.5 4.5 0 0 0 2.7 3.9L6.5 20h2l.6-1.5h5.8l.6 1.5h2l-.7-2.1a4.5 4.5 0 0 0 2.7-3.9h1v-2H7V7zm9.5 1.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg><span>洗澡</span></button>
-<button class="act glass" id="btn-toy" type="button"><svg viewBox="0 0 24 24" fill="#8c6239"><path d="M19.5 4.5c-1.8-1-4.3-.4-6.4 1.3l-1.4 1.2C9.1 9.2 6.8 12 5 15.8l-1.5 3.3 1.7.8 1.5-3.2c1.4-2.8 3.2-5 5.2-6.8.9 1.3 2.5 2.1 4.1 1.8 2-.4 3.5-2.2 3.8-4.2.2-1.2-.1-2.4-.3-3z"/></svg><span>逗牠玩</span></button>
+<button class="act glass" id="btn-sleep" type="button" aria-label="睡覺"><svg id="ico-sleep" viewBox="0 0 24 24" fill="#5c78a8" color="#5c78a8"><use href="#i-moon"/></svg><span id="lbl-sleep">睡覺</span></button>
 <button class="act glass" id="btn-roam" type="button"><svg viewBox="0 0 24 24" fill="#8c6239"><use href="#i-paw"/></svg><span>漫步</span></button>
 </div>
 <div id="install-modal" class="fc">
 <div class="mc">
-<h3><span>📲 安裝「鹿角小屋」</span><span style="font-size:11px;color:#8c6e54">v2.7.2</span></h3>
+<h3><span>📲 安裝「鹿角小屋」</span><span style="font-size:11px;color:#8c6e54">v2.8.0</span></h3>
 <div id="diag-info" class="db">正在檢查離線與媒體狀態...</div>
 <div style="font-size:12px;color:#5a4230"><b>Brave / Chrome 安裝：</b><br>點瀏覽器選單 <b>⋮</b> →「<b>安裝應用程式</b>」即可全螢幕離線啟動；更新後若畫面異常請點下方清快取。</div>
 <div class="ma"><button id="btn-force-refresh" class="mb s" type="button">🔄 清快取更新</button><button id="btn-close-modal" class="mb p" type="button">知道了</button></div>
@@ -108,7 +111,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 </div>
 <div id="loading-screen" class="fc">
 <div class="spin" id="loading-spinner"></div>
-<div id="loading-text">正在開啟鹿角小屋 (0/6)...</div>
+<div id="loading-text">正在開啟鹿角小屋 (0/9)...</div>
 <button id="btn-retry" type="button" onclick="location.reload()">重新載入</button>
 </div>
 </div>
@@ -132,7 +135,7 @@ const POKE_MAX_MOVE_PX = 12;    // 判定為「戳狗」的最大滑動距離上
 const MAX_DT           = 0.05;  // 單幀最大時間步長 (s)，防背景切換回來瞬移或數值暴扣
 
 const CFG={
-  VER:'2.7.2',
+  VER:'2.8.0',
   SAVE_KEY:'antler_house_pet_v2',
   LEGACY_KEY:'doll_house_pet_v1', // 僅供舊版單向遷移讀取，寫入一律使用 SAVE_KEY
   PROP_TOL:22,
@@ -143,6 +146,9 @@ const CFG={
   DOG_POKE:'./dog_poke_v2.webp',
   DOG_REST:'./dog_rest_v2.webp',
   DOG_PET:'./dog_pet_v2.webp',
+  DOG_SLEEP:'./dog_sleep_v2.webp',
+  BED_BACK:'./dog_bed_back.webp',
+  BED_FRONT:'./dog_bed_front.webp',
   MOMENT:{
     back:'./moment_person_back.webp',
     armRight:'./moment_arm_right.webp',
@@ -241,7 +247,6 @@ function clampWorldEntities(){
   pet.wx=clampPetWx(pet.wx,pet.y);
   pet.twx=clampPetWx(pet.twx,pet.ty);
   if(bowl)bowl.wx=clamp(bowl.wx,48,Math.max(48,mw-48));
-  if(wand.active)wand.wx=clamp(wand.wx,16,Math.max(16,mw-16));
   if(rinseState.active)rinseState.wx=clamp(rinseState.wx,24,Math.max(24,mw-24));
   cameraX=clamp(pet.wx-W*.5,0,Math.max(0,worldW-W));
 }
@@ -263,7 +268,6 @@ function rebuildBgCache(force=false){
     const k=worldW/prevWorldW;
     pet.wx*=k;pet.twx*=k;
     if(bowl)bowl.wx*=k;
-    if(wand.active)wand.wx*=k;
     if(rinseState.active)rinseState.wx*=k;
     if(cuddle.active)cuddle.startWx*=k;
   }
@@ -693,7 +697,7 @@ async function startCuddle(){
   }
   bowl=null;pokeVisual=null;
   if(mode!=='normal')setMode('normal');
-  rinseState.active=rinseState.manual=false;bubbles.length=0;wand.active=false;
+  rinseState.active=rinseState.manual=false;bubbles.length=0;
   resetPtr();
   pet.vx=pet.vy=pet.speed=0;pet.isMoving=false;pet.didTravel=false;
   pet.jumpY=pet.jumpVy=0;pet.pendingJump=false;pet.shakeTimer=0;
@@ -1171,7 +1175,7 @@ async function startXmas(){
   }
   bowl=null;pokeVisual=null;
   if(mode!=='normal')setMode('normal');
-  rinseState.active=rinseState.manual=false;bubbles.length=0;wand.active=false;
+  rinseState.active=rinseState.manual=false;bubbles.length=0;
   resetPtr();
   stopMovementImmediate();
   cancelTransientPoses();
@@ -1617,7 +1621,546 @@ function renderXmasScene(){
   drawXmasReins(grips.handNear,grips.handFar,dogSx,groundY,xmas.dir,rig,xmas.alpha,speedRatio,xmas.shakeEnv);
 }
 
-// ===== 8. 互斥狗狗狀態機（moment > xmas > bath/eat/drink > poke > pet > run > idle_transit > rest） =====
+// ===== 7C. 全景木頭鹿角狗窩與流暢「睡覺／起床」系統（v2.8.0） =====
+const btnSleep=$('btn-sleep'),icoSleep=$('ico-sleep'),lblSleep=$('lbl-sleep');
+const bedAssets={back:null,front:null,sleepDog:null};
+const BED_CONFIG={
+  // 擺放於全景 bg_pan.webp 最左側木櫃旁，貼合踢腳線與地毯透視，確保左緣無裁切
+  centerNx:0.088,           // 全景水平中心比例（H=740 時 wx ≈ 146px）
+  baseNy:0.760,             // 兩階木梯底緣貼地高度比例（H=740 時 y ≈ 562px）
+  widthRatioH:0.322,        // 狗窩寬度相對於視窗高度（H=740 時 w ≈ 238px）
+  aspect:520/542,           // dog_bed_back.webp / dog_bed_front.webp 實際長寬比
+  // 歸一化關鍵座標（對應 520×542 透明畫布）
+  floorFront:{x:0.6003,y:0.9759},  // 兩階木梯最前緣入口對齊點
+  step1:{x:0.6128,y:0.8770},       // 第一階木梯踏面
+  step2:{x:0.5822,y:0.7513},       // 第二階木梯踏面
+  mattress:{x:0.4986,y:0.6257},    // 跨入床墊定位點
+  sleepPos:{x:0.5060,y:0.5080},    // 側趴抱緊薄荷綠枕頭中心
+  sleepWidthRatio:0.65,            // 熟睡狗寬度相對於床寬
+  buttPat:{x:0.6520,y:0.5000},     // 拍屁股喚醒接觸點
+  zzzOrigin:{x:0.5850,y:0.3050},   // 床頭右上方藍色 Zzz 飄出起點
+  // 狹窄感應區：僅設於兩階木梯最前緣極小範圍（防止遠處路過誤吸入）
+  triggerHalfW:24,          // 水平半寬 24px（總寬 48px）
+  triggerHalfH:18,          // 垂直半高 18px
+  AUTO_SLEEP_COOLDOWN_S:40, // 每次下床離區後倒數 40 秒，冷卻未歸零不觸發自動入睡
+  exitOffsetWx:118,         // 起床落地後強制向右走離感應區外之安全距離
+  exitNy:0.79,
+  // 上下床各段過渡時長（s）
+  tClimb1:0.42,
+  tClimb2:0.42,
+  tSettle:0.58,
+  tPatWake:1.65,
+  patHits:[0.42,0.80,1.18], // 實體手部輕拍屁股 3 下時間點
+  tStretch:0.52,
+  tDescend2:0.38,
+  tDescend1:0.38,
+  tFastExit:0.78            // 跨功能中斷快速平滑下床總長（0.6–0.9s）
+};
+const sleep={
+  phase:'none', // none | approach | climb1 | climb2 | settle | sleeping | pat_wake | stretch | descend2 | descend1 | walk_away | fast_exit
+  t:0,clock:0,cooldown:0,
+  zzzAcc:0,patCount:0,patJiggle:0,
+  dogWx:0,dogY:0,dogRot:0,dogSx:1,dogSy:1,dogFacing:-1,
+  dogBehindFront:false,sleepBlend:0,
+  pendingAction:null,
+  fromWx:0,fromY:0
+};
+
+function getBedRect(){
+  const mw=Math.max(W,worldW||W);
+  const w=Math.min(H*BED_CONFIG.widthRatioH,W*.64);
+  const h=w/BED_CONFIG.aspect;
+  // 強制左緣 >= 20px，避免於最左側被螢幕邊緣裁切
+  const cx=Math.max(w*.5+20,mw*BED_CONFIG.centerNx);
+  const left=cx-w*.5,right=cx+w*.5;
+  const bottom=H*BED_CONFIG.baseNy,top=bottom-h;
+  const pt=p=>({wx:left+w*p.x,y:top+h*p.y});
+  const ff=pt(BED_CONFIG.floorFront);
+  const entryWx=ff.wx;
+  const entryY=clamp((ff.y+6)/Math.max(1,H),.62,.88);
+  const exitWx=clamp(Math.max(right+44,entryWx+BED_CONFIG.exitOffsetWx),getPadW(BED_CONFIG.exitNy),Math.max(getPadW(BED_CONFIG.exitNy),mw-getPadW(BED_CONFIG.exitNy)));
+  return{
+    cx,left,right,top,bottom,w,h,
+    entryWx,entryY,entryFloorPxY:entryY*H,
+    step1:pt(BED_CONFIG.step1),
+    step2:pt(BED_CONFIG.step2),
+    mattress:pt(BED_CONFIG.mattress),
+    sleepPos:pt(BED_CONFIG.sleepPos),
+    buttPat:pt(BED_CONFIG.buttPat),
+    zzzOrigin:pt(BED_CONFIG.zzzOrigin),
+    exitWx,exitNy:BED_CONFIG.exitNy
+  };
+}
+const isSleepBusy=()=>sleep.phase!=='none'&&sleep.phase!=='sleeping';
+const isSleepActive=()=>sleep.phase!=='none';
+
+function syncSleepBtn(){
+  const isAsleep=sleep.phase==='sleeping';
+  const locked=isSleepBusy();
+  btnSleep.classList.toggle('active',isAsleep);
+  btnSleep.classList.toggle('locked',locked);
+  btnSleep.disabled=locked;
+  if(isAsleep){
+    icoSleep.innerHTML='<use href="#i-sun"/>';
+    icoSleep.setAttribute('fill','#e69528');icoSleep.setAttribute('color','#e69528');
+    lblSleep.textContent='起床';btnSleep.setAttribute('aria-label','起床');
+  }else{
+    icoSleep.innerHTML='<use href="#i-moon"/>';
+    icoSleep.setAttribute('fill','#5c78a8');icoSleep.setAttribute('color','#5c78a8');
+    lblSleep.textContent='睡覺';btnSleep.setAttribute('aria-label','睡覺');
+  }
+}
+function clearZzzFx(){
+  for(let i=effects.length-1;i>=0;i--)if(effects[i].k==='zzz')effects.splice(i,1);
+}
+function spawnZzz(wx,y,sc=1){
+  pushFx({
+    k:'zzz',wx:wx+(Math.random()-.5)*12*sc,y:y+(Math.random()-.5)*6*sc,
+    vx:(10+Math.random()*8)*sc,vy:-(24+Math.random()*12)*sc,
+    sz:(15+Math.random()*5)*sc,phase:Math.random()*Math.PI*2,
+    life:2.35,max:2.35
+  });
+}
+function isInBedTriggerZone(wx,ny){
+  if(!bedAssets.back||sleep.cooldown>0)return false;
+  const bed=getBedRect();
+  return Math.abs(wx-bed.entryWx)<=BED_CONFIG.triggerHalfW&&Math.abs(ny*H-bed.entryFloorPxY)<=BED_CONFIG.triggerHalfH;
+}
+
+function enterBedClimb(){
+  const bed=getBedRect();
+  stopMovementImmediate();
+  cancelTransientPoses();
+  pet.jumpY=pet.jumpVy=0;pet.shakeTimer=0;pet.bathPurrTimer=0;
+  sleep.phase='climb1';sleep.t=0;sleep.patCount=0;sleep.patJiggle=0;
+  sleep.fromWx=pet.wx;sleep.fromY=pet.y*H;
+  sleep.dogWx=pet.wx;sleep.dogY=pet.y*H;
+  sleep.dogFacing=-1;sleep.dogRot=0;sleep.dogSx=1;sleep.dogSy=1;
+  sleep.dogBehindFront=false;sleep.sleepBlend=0;
+  pet.facing=-1;
+  syncSleepBtn();
+}
+
+function startSleepFlow(source='manual'){
+  if(isBusyShow()||!dogSprites.idle||!bedAssets.back)return;
+  if(sleep.phase!=='none')return;
+  bowl=null;pokeVisual=null;
+  if(mode!=='normal')setMode('normal');
+  rinseState.active=rinseState.manual=false;bubbles.length=0;
+  resetPtr();
+  cancelTransientPoses();
+  sleep.pendingAction=null;
+  const bed=getBedRect();
+  if(source==='auto'||Math.hypot(pet.wx-bed.entryWx,(pet.y-bed.entryY)*H)<=22){
+    enterBedClimb();
+  }else{
+    sleep.phase='approach';sleep.t=0;
+    pet.twx=bed.entryWx;pet.ty=bed.entryY;pet.didTravel=false;
+    syncSleepBtn();
+  }
+}
+
+function startWakeFlow(){
+  if(sleep.phase!=='sleeping')return;
+  clearZzzFx();
+  sleep.phase='pat_wake';sleep.t=0;sleep.patCount=0;sleep.patJiggle=0;
+  sleep.pendingAction=null;
+  // 若 Wave 1 尚未完成 hand_pet.webp 解碼，即時補載確保實體拍屁股手部道具到位
+  if(!propAssets.pet){
+    fetchImg('./hand_pet.webp',false,false).then(img=>{
+      if(img&&!propAssets.pet){propAssets.pet=processPropSheet(img,1,1,CFG.PROP_TOL,512);img.close?.();}
+    });
+  }
+  syncSleepBtn();
+}
+
+function executePendingAction(act){
+  if(!act)return;
+  if(act==='feed'){setMode('normal');bowl={type:'food',wx:pet.wx,y:.84,bites:4,sc:1,emptyT:0};dockPetToBowl();}
+  else if(act==='water'){setMode('normal');bowl={type:'water',wx:pet.wx,y:.84,bites:4,sc:1,emptyT:0};dockPetToBowl();}
+  else if(act==='bath'){setMode('bath');}
+  else if(act==='moment'){startCuddle();}
+  else if(act==='xmas'){startXmas();}
+}
+
+function interruptSleepForAction(act){
+  // 若尚在走往狗窩途中，直接取消並於地板銜接目標互動
+  if(sleep.phase==='approach'){
+    sleep.phase='none';sleep.t=0;sleep.pendingAction=null;
+    stopMovementImmediate();syncSleepBtn();
+    executePendingAction(act);
+    return true;
+  }
+  if(sleep.phase==='none')return false;
+  // 睡眠中或上下床中：寫入待執行佇列並執行「0.78s 快速平滑下床序列」，雙腳離床後無縫銜接
+  sleep.pendingAction=act;
+  clearZzzFx();
+  if(sleep.phase!=='fast_exit'){
+    const bed=getBedRect();
+    sleep.fromWx=sleep.dogWx||bed.sleepPos.wx;
+    sleep.fromY=sleep.dogY||bed.sleepPos.y;
+    sleep.phase='fast_exit';sleep.t=0;sleep.patCount=0;sleep.patJiggle=0;
+    syncSleepBtn();
+  }
+  return true;
+}
+
+function finishSleepToFloor(interrupted=false){
+  const bed=getBedRect();
+  const nextAct=interrupted?null:sleep.pendingAction;
+  clearZzzFx();
+  sleep.phase='none';sleep.t=0;sleep.patCount=0;sleep.patJiggle=0;
+  sleep.dogBehindFront=false;sleep.sleepBlend=0;sleep.pendingAction=null;
+  // 落地離區後立即啟動 40 秒自動入睡冷卻期，防止馬上再被吸回狗窩
+  sleep.cooldown=BED_CONFIG.AUTO_SLEEP_COOLDOWN_S;
+  pet.wx=clampPetWx(Math.max(bed.exitWx,pet.wx),bed.exitNy);
+  pet.y=bed.exitNy;pet.twx=pet.wx;pet.ty=pet.y;
+  pet.vx=pet.vy=pet.speed=0;pet.isMoving=false;pet.didTravel=false;pet.gaitPhase=0;
+  pet.scaleX=pet.scaleY=1;pet.velScaleX=pet.velScaleY=0;
+  pet.facing=1;pet.idleTransitTimer=IDLE_TO_REST_MS/1000;
+  syncSleepBtn();
+  pet.state=resolvePetState();
+  saveStats();
+  if(nextAct)executePendingAction(nextAct);
+}
+
+function updateSleep(dt){
+  const bed=getBedRect();
+  const hScale=Math.max(360,H)/740;
+  const nRun=dogRun?dogRun.frames.length:8;
+  sleep.t+=dt;
+  sleep.clock+=dt;
+  if(sleep.patJiggle>0)sleep.patJiggle=Math.max(0,sleep.patJiggle-dt*4.5);
+
+  // 睡眠期間數值平緩維持（消耗放慢並柔和恢復心情）
+  if(sleep.phase==='sleeping'){
+    stats.hunger=clamp(stats.hunger-dt*.008,0,100);
+    stats.thirst=clamp(stats.thirst-dt*.010,0,100);
+    stats.clean=clamp(stats.clean-dt*.006,0,100);
+    stats.mood=clamp(stats.mood+dt*.12,0,100);
+  }else{
+    stats.hunger=clamp(stats.hunger-dt*.018,0,100);
+    stats.thirst=clamp(stats.thirst-dt*.022,0,100);
+    stats.clean=clamp(stats.clean-dt*.012,0,100);
+  }
+  if((saveT+=dt)>=5){saveT=0;saveStats();}
+  syncHud();
+
+  let camFocusWx=bed.cx+24;
+  if(sleep.phase==='approach'){
+    const dx=bed.entryWx-pet.wx,dy=(bed.entryY-pet.y)*H,dist=Math.hypot(dx,dy);
+    camFocusWx=pet.wx;
+    if(dist<=5){
+      pet.wx=bed.entryWx;pet.y=bed.entryY;
+      enterBedClimb();
+    }else{
+      pet.isMoving=true;
+      const maxSp=170*hScale;
+      const arriveR=Math.max(60,W*.20);
+      const decel=dist<arriveR?Math.max(.14,Math.pow(dist/arriveR,.75)):1;
+      const desiredSp=maxSp*decel;
+      const dvx=(dx/dist)*desiredSp,dvy=(dy/dist)*desiredSp;
+      const sk=Math.min(1,dt*5.6);
+      pet.vx+=(dvx-pet.vx)*sk;pet.vy+=(dvy-pet.vy)*sk;
+      const stepX=pet.vx*dt,stepY=pet.vy*dt;
+      if(Math.hypot(stepX,stepY)>=dist){pet.wx=bed.entryWx;pet.y=bed.entryY;}
+      else{pet.wx+=stepX;pet.y=clamp(pet.y+stepY/Math.max(1,H),.58,.90);}
+      pet.speed=Math.hypot(pet.vx,pet.vy);
+      if(Math.abs(dx)>3)pet.facing=dx>0?1:-1;
+      pet.gaitPhase=(pet.gaitPhase+Math.max(Math.abs(pet.vx),pet.speed*.55)*(STRIDE_FACTOR/hScale)*dt)%nRun;
+    }
+  }else if(sleep.phase==='climb1'){
+    const u=clamp(sleep.t/BED_CONFIG.tClimb1,0,1);
+    const eu=eIO(u),arc=Math.sin(u*Math.PI);
+    sleep.dogWx=lerp(sleep.fromWx,bed.step1.wx,eu);
+    sleep.dogY=lerp(sleep.fromY,bed.step1.y,eu)-arc*20*hScale;
+    sleep.dogRot=-arc*.09;
+    // 起跳蓄力與落階微幅彈性壓縮
+    const sq=u<.18?-Math.sin(u/.18*Math.PI)*.05:(u>.82?-Math.sin((u-.82)/.18*Math.PI)*.045:arc*.04);
+    sleep.dogSx=1-sq;sleep.dogSy=1+sq;
+    sleep.dogFacing=-1;sleep.dogBehindFront=false;sleep.sleepBlend=0;
+    if(u>=1){
+      sleep.phase='climb2';sleep.t=0;
+      sleep.fromWx=bed.step1.wx;sleep.fromY=bed.step1.y;
+      spawnDustPuff(bed.step1.wx,bed.step1.y,.55);
+    }
+  }else if(sleep.phase==='climb2'){
+    const u=clamp(sleep.t/BED_CONFIG.tClimb2,0,1);
+    const eu=eIO(u),arc=Math.sin(u*Math.PI);
+    sleep.dogWx=lerp(sleep.fromWx,bed.step2.wx,eu);
+    sleep.dogY=lerp(sleep.fromY,bed.step2.y,eu)-arc*20*hScale;
+    sleep.dogRot=-arc*.09;
+    const sq=u<.18?-Math.sin(u/.18*Math.PI)*.05:(u>.82?-Math.sin((u-.82)/.18*Math.PI)*.045:arc*.04);
+    sleep.dogSx=1-sq;sleep.dogSy=1+sq;
+    sleep.dogFacing=-1;sleep.dogBehindFront=false;sleep.sleepBlend=0;
+    if(u>=1){
+      sleep.phase='settle';sleep.t=0;
+      sleep.fromWx=bed.step2.wx;sleep.fromY=bed.step2.y;
+      spawnDustPuff(bed.step2.wx,bed.step2.y,.50);
+    }
+  }else if(sleep.phase==='settle'){
+    const u=clamp(sleep.t/BED_CONFIG.tSettle,0,1);
+    const eu=eIO(u);
+    const midWx=bed.mattress.wx,midY=bed.mattress.y;
+    if(u<.48){
+      const p=eIO(u/.48);
+      sleep.dogWx=lerp(sleep.fromWx,midWx,p);
+      sleep.dogY=lerp(sleep.fromY,midY,p)-Math.sin(p*Math.PI)*14*hScale;
+      sleep.dogBehindFront=u>=.24;
+      sleep.sleepBlend=0;
+    }else{
+      const p=eIO((u-.48)/.52);
+      sleep.dogWx=lerp(midWx,bed.sleepPos.wx,p);
+      sleep.dogY=lerp(midY,bed.sleepPos.y,p);
+      sleep.dogBehindFront=true;
+      sleep.sleepBlend=p;
+    }
+    const settleCush=u>.76?Math.sin((u-.76)/.24*Math.PI)*.035:0;
+    sleep.dogSx=1+settleCush;sleep.dogSy=1-settleCush;
+    sleep.dogRot=0;sleep.dogFacing=-1;
+    if(u>=1){
+      sleep.phase='sleeping';sleep.t=0;sleep.zzzAcc=.35;
+      sleep.dogWx=bed.sleepPos.wx;sleep.dogY=bed.sleepPos.y;
+      sleep.dogBehindFront=true;sleep.sleepBlend=1;
+      pet.wx=bed.sleepPos.wx;pet.y=bed.sleepPos.y/Math.max(1,H);
+      spawnZzz(bed.zzzOrigin.wx,bed.zzzOrigin.y,bed.w/238);
+      syncSleepBtn();
+      saveStats();
+    }
+  }else if(sleep.phase==='sleeping'){
+    sleep.dogWx=bed.sleepPos.wx;sleep.dogY=bed.sleepPos.y;
+    sleep.dogBehindFront=true;sleep.sleepBlend=1;sleep.dogRot=0;
+    // 深睡胸腹緩慢週期性呼吸起伏
+    const br=Math.sin(sleep.clock*1.55);
+    sleep.dogSx=1-br*.008;sleep.dogSy=1+br*.019;
+    if((sleep.zzzAcc+=dt)>=1.18){
+      sleep.zzzAcc=0;
+      spawnZzz(bed.zzzOrigin.wx,bed.zzzOrigin.y,bed.w/238);
+    }
+  }else if(sleep.phase==='pat_wake'){
+    sleep.dogWx=bed.sleepPos.wx;sleep.dogY=bed.sleepPos.y;
+    sleep.dogBehindFront=true;sleep.sleepBlend=1;
+    // 3 下輕拍屁股節奏回饋（臀部彈性壓縮＋音效＋微震）
+    for(let i=sleep.patCount;i<BED_CONFIG.patHits.length;i++){
+      if(sleep.t>=BED_CONFIG.patHits[i]){
+        sleep.patCount=i+1;
+        sleep.patJiggle=1;
+        playPat(i);vibrate(10);
+        spawnGlowRipple(bed.buttPat.wx,bed.buttPat.y,26*hScale,'255,228,196',2.1,.38);
+      }
+    }
+    const jig=sleep.patJiggle>0?Math.sin(sleep.patJiggle*Math.PI*2)*sleep.patJiggle:0;
+    sleep.dogSx=1+jig*.048;sleep.dogSy=1-jig*.052;
+    sleep.dogRot=jig*.035;
+    if(sleep.t>=BED_CONFIG.tPatWake){
+      sleep.phase='stretch';sleep.t=0;sleep.patJiggle=0;
+      playBark(false);vibrate(12);
+    }
+  }else if(sleep.phase==='stretch'){
+    const u=clamp(sleep.t/BED_CONFIG.tStretch,0,1);
+    sleep.dogWx=lerp(bed.sleepPos.wx,bed.mattress.wx,eIO(u));
+    sleep.dogY=lerp(bed.sleepPos.y,bed.mattress.y,eIO(u));
+    sleep.dogBehindFront=true;
+    sleep.sleepBlend=clamp(1-u/.28,0,1);
+    sleep.dogFacing=u<.42?-1:1;
+    // 驚醒微伸懶腰與輕微抖動起身
+    const str=Math.sin(u*Math.PI);
+    const shk=u>.25&&u<.68?Math.sin(u*42)*.045:0;
+    sleep.dogSx=1-str*.05;sleep.dogSy=1+str*.06;
+    sleep.dogRot=shk;
+    if(u>=1){
+      sleep.phase='descend2';sleep.t=0;
+      sleep.fromWx=bed.mattress.wx;sleep.fromY=bed.mattress.y;
+    }
+  }else if(sleep.phase==='descend2'){
+    const u=clamp(sleep.t/BED_CONFIG.tDescend2,0,1);
+    const eu=eIO(u),arc=Math.sin(u*Math.PI);
+    sleep.dogWx=lerp(sleep.fromWx,bed.step2.wx,eu);
+    sleep.dogY=lerp(sleep.fromY,bed.step2.y,eu)-arc*18*hScale;
+    sleep.dogBehindFront=u<.38;
+    sleep.sleepBlend=0;sleep.dogFacing=1;
+    sleep.dogRot=arc*.08;sleep.dogSx=1-arc*.03;sleep.dogSy=1+arc*.035;
+    if(u>=1){
+      sleep.phase='descend1';sleep.t=0;
+      sleep.fromWx=bed.step2.wx;sleep.fromY=bed.step2.y;
+      spawnDustPuff(bed.step2.wx,bed.step2.y,.50);
+    }
+  }else if(sleep.phase==='descend1'){
+    const u=clamp(sleep.t/BED_CONFIG.tDescend1,0,1);
+    const eu=eIO(u);
+    if(u<.48){
+      const p=eIO(u/.48);
+      sleep.dogWx=lerp(sleep.fromWx,bed.step1.wx,p);
+      sleep.dogY=lerp(sleep.fromY,bed.step1.y,p)-Math.sin(p*Math.PI)*14*hScale;
+    }else{
+      const p=eIO((u-.48)/.52);
+      sleep.dogWx=lerp(bed.step1.wx,bed.entryWx,p);
+      sleep.dogY=lerp(bed.step1.y,bed.entryFloorPxY,p)-Math.sin(p*Math.PI)*16*hScale;
+    }
+    const cush=u>.85?Math.sin((u-.85)/.15*Math.PI)*.03:0;
+    sleep.dogBehindFront=false;sleep.sleepBlend=0;sleep.dogFacing=1;
+    sleep.dogRot=0;sleep.dogSx=1+cush;sleep.dogSy=1-cush;
+    if(u>=1){
+      spawnDustPuff(bed.entryWx,bed.entryFloorPxY,.65);
+      pet.wx=bed.entryWx;pet.y=bed.entryY;pet.vx=0;pet.vy=0;pet.facing=1;
+      sleep.phase='walk_away';sleep.t=0;
+    }
+  }else if(sleep.phase==='walk_away'){
+    const dx=bed.exitWx-pet.wx,dy=(bed.exitNy-pet.y)*H,dist=Math.hypot(dx,dy);
+    camFocusWx=pet.wx;
+    if(dist<=5||sleep.t>1.8){
+      finishSleepToFloor(false);
+      return;
+    }
+    pet.isMoving=true;
+    const maxSp=175*hScale;
+    const decel=dist<50?Math.max(.22,dist/50):1;
+    const dvx=(dx/dist)*maxSp*decel,dvy=(dy/dist)*maxSp*decel;
+    pet.vx+=(dvx-pet.vx)*Math.min(1,dt*6.5);pet.vy+=(dvy-pet.vy)*Math.min(1,dt*6.5);
+    pet.wx+=pet.vx*dt;pet.y=clamp(pet.y+(pet.vy*dt)/Math.max(1,H),.60,.90);
+    pet.speed=Math.hypot(pet.vx,pet.vy);pet.facing=1;
+    pet.gaitPhase=(pet.gaitPhase+Math.max(Math.abs(pet.vx),pet.speed*.55)*(STRIDE_FACTOR/hScale)*dt)%nRun;
+  }else if(sleep.phase==='fast_exit'){
+    // 跨功能中斷快速平滑下床序列（0.78s）：起身 → 兩階快跳 → 走出狗窩 → 立刻銜接排隊互動
+    const u=clamp(sleep.t/BED_CONFIG.tFastExit,0,1);
+    if(u<.22){
+      const p=eOut(u/.22);
+      sleep.dogWx=lerp(sleep.fromWx,bed.mattress.wx,p);
+      sleep.dogY=lerp(sleep.fromY,bed.mattress.y,p)-Math.sin(p*Math.PI)*10*hScale;
+      sleep.dogBehindFront=true;sleep.sleepBlend=1-p;sleep.dogFacing=1;
+      sleep.dogSx=1;sleep.dogSy=1;sleep.dogRot=0;
+    }else if(u<.56){
+      const p=eIO((u-.22)/.34);
+      sleep.dogWx=lerp(bed.mattress.wx,bed.step1.wx,p);
+      sleep.dogY=lerp(bed.mattress.y,bed.step1.y,p)-Math.sin(p*Math.PI)*18*hScale;
+      sleep.dogBehindFront=p<.22;sleep.sleepBlend=0;sleep.dogFacing=1;
+      sleep.dogRot=Math.sin(p*Math.PI)*.08;
+    }else if(u<.80){
+      const p=eIO((u-.56)/.24);
+      sleep.dogWx=lerp(bed.step1.wx,bed.entryWx,p);
+      sleep.dogY=lerp(bed.step1.y,bed.entryFloorPxY,p)-Math.sin(p*Math.PI)*14*hScale;
+      sleep.dogBehindFront=false;sleep.sleepBlend=0;sleep.dogFacing=1;sleep.dogRot=0;
+    }else{
+      const p=eOut((u-.80)/.20);
+      sleep.dogWx=lerp(bed.entryWx,bed.exitWx,p);
+      sleep.dogY=lerp(bed.entryFloorPxY,bed.exitNy*H,p);
+      sleep.dogBehindFront=false;sleep.sleepBlend=0;sleep.dogFacing=1;sleep.dogRot=0;
+      pet.gaitPhase=(pet.gaitPhase+260*(STRIDE_FACTOR/hScale)*dt)%nRun;
+    }
+    pet.wx=sleep.dogWx;pet.y=sleep.dogY/Math.max(1,H);
+    camFocusWx=pet.wx;
+    if(u>=1){
+      spawnDustPuff(bed.entryWx,bed.entryFloorPxY,.55);
+      finishSleepToFloor(false);
+      return;
+    }
+  }
+
+  // 鏡頭平滑跟隨（複用既有 CAM_SMOOTH = 5.5）
+  const maxCam=Math.max(0,worldW-W);
+  const targetCam=clamp(camFocusWx-W*.5,0,maxCam);
+  cameraX+=(targetCam-cameraX)*(1-Math.exp(-CAM_SMOOTH*dt));
+  pet.state=resolvePetState();
+  stepPetSpringAndFx(dt);
+}
+
+function renderDogBedBack(){
+  if(!bedAssets.back)return;
+  const bed=getBedRect();
+  const bx=bed.left-cameraX;
+  if(bx+bed.w<-30||bx>W+30)return;
+  // 貼地柔陰影（讓狗窩穩重貼合木地板與地毯透視）
+  renderSoftShadow(bed.cx-cameraX,bed.bottom-bed.h*.045,bed.w*.48,bed.h*.065,.28);
+  ctx.drawImage(bedAssets.back,bx,bed.top,bed.w,bed.h);
+}
+function renderDogBedFront(){
+  if(!bedAssets.front)return;
+  const bed=getBedRect();
+  const bx=bed.left-cameraX;
+  if(bx+bed.w<-30||bx>W+30)return;
+  ctx.drawImage(bedAssets.front,bx,bed.top,bed.w,bed.h);
+}
+function renderSleepDogSprite(){
+  const bed=getBedRect();
+  const px=sleep.dogWx-cameraX,py=sleep.dogY;
+  const dp=getDepth(clamp(py/Math.max(1,H),.56,.90));
+
+  // 1. 熟睡抱枕層（100% 沿用主角外觀 dog_sleep_v2.webp）
+  if(sleep.sleepBlend>.02&&bedAssets.sleepDog){
+    const img=bedAssets.sleepDog;
+    const sw=bed.w*BED_CONFIG.sleepWidthRatio;
+    const sh=sw*(img.height/img.width);
+    ctx.save();
+    ctx.globalAlpha=sleep.sleepBlend;
+    // 墊上柔和接觸陰影
+    renderSoftShadow(px,py+sh*.24,sw*.40,sh*.14,.22*sleep.sleepBlend);
+    ctx.translate(px,py+sh*.32);
+    if(sleep.dogRot)ctx.rotate(sleep.dogRot);
+    ctx.scale(sleep.dogSx,sleep.dogSy);
+    ctx.drawImage(img,-sw*.5,-sh*.82,sw,sh);
+    ctx.restore();
+  }
+
+  // 2. 上下床／驚醒起身層（dog_idle_v2 / dog_poke_v2 / dog_run_strip）
+  const awakeA=1-sleep.sleepBlend;
+  if(awakeA>.02){
+    const isSurprised=sleep.phase==='stretch'&&sleep.t<.18&&dogSprites.poke;
+    const isFastStep=sleep.phase==='fast_exit'&&sleep.t>=BED_CONFIG.tFastExit*.80&&dogRun;
+    const f=isSurprised?dogSprites.poke:(isFastStep?dogRun.frames[((pet.gaitPhase|0)%dogRun.frames.length+dogRun.frames.length)%dogRun.frames.length]:dogSprites.idle);
+    if(f){
+      const refW=dogRun?dogRun.w:dogSprites.idle.bbox.w;
+      const refH=dogRun?dogRun.h:dogSprites.idle.bbox.h;
+      const baseRatio=Math.min((H*.27*dp)/refH,(W*.64)/refW)*.92;
+      const ratio=baseRatio/(f.pxScale||1);
+      // 動態腳底接觸陰影（對齊踏階與地板基準線）
+      renderSoftShadow(px,py-2*dp,refW*baseRatio*.40,10*dp,.24*awakeA);
+      ctx.save();
+      ctx.globalAlpha=awakeA;
+      ctx.translate(px,py);
+      if(sleep.dogRot)ctx.rotate(sleep.dogRot);
+      ctx.scale(sleep.dogFacing*NATIVE_FACING*sleep.dogSx,sleep.dogSy);
+      ctx.drawImage(f.canvas,-f.bbox.anchorX*ratio,-f.bbox.anchorY*ratio,f.canvas.width*ratio,f.canvas.height*ratio);
+      ctx.restore();
+    }
+  }
+}
+function renderSleepPatHand(){
+  if(sleep.phase!=='pat_wake')return;
+  const bed=getBedRect(),t=sleep.t,T=BED_CONFIG.tPatWake;
+  const enterA=eOut(clamp(t/.28,0,1));
+  const exitA=1-eIO(clamp((t-(T-.32))/.32,0,1));
+  const alpha=enterA*exitA;
+  if(alpha<=.01)return;
+
+  // 計算每次拍擊的流暢抬手 → 輕拍接觸 → 回彈位移
+  let dip=0;
+  for(const hitT of BED_CONFIG.patHits){
+    const dt=t-hitT;
+    if(dt>=-.14&&dt<=.16){
+      dip=Math.max(dip,dt<0?eIn(1+dt/.14):eOut(1-dt/.16));
+    }
+  }
+  const restX=bed.buttPat.wx-cameraX+bed.w*.14+(1-enterA)*44+(1-exitA)*48;
+  const restY=bed.buttPat.y-bed.h*.13-(1-enterA)*20;
+  const hx=restX-dip*bed.w*.055;
+  const hy=restY+dip*bed.h*.105;
+  const rot=-.16-dip*.22;
+  const handW=bed.w*.38;
+
+  ctx.save();
+  ctx.globalAlpha=alpha;
+  ctx.translate(hx,hy);
+  ctx.rotate(rot);
+  // 嚴格複用實體手部道具風格 hand_pet.webp（與 hand_poke.webp 同風格）
+  drawProp(propAssets.pet,0,handW,.22,.68,0,0,()=>{
+    ctx.fillStyle='#f7c59f';ctx.strokeStyle='#c98a63';ctx.lineWidth=2;
+    for(let i=-2;i<=1;i++){ctx.beginPath();ctx.roundRect(-24+i*3,-10+i*7,26,7,3.5);ctx.fill();ctx.stroke();}
+    ctx.beginPath();ctx.ellipse(6,0,18,14,-.3,0,Math.PI*2);ctx.fill();ctx.stroke();
+  });
+  ctx.restore();
+}
+
+// ===== 8. 互斥狗狗狀態機（moment > xmas > sleep > bath/eat/drink > poke > pet > run > idle_transit > rest） =====
 let lastT=performance.now(),rafId=0;
 const pet={
   wx:0,y:.78,twx:0,ty:.78,vx:0,vy:0,speed:0,isMoving:false,didTravel:false,
@@ -1628,7 +2171,7 @@ const pet={
   pendingJump:false,shakeTimer:0,roam:false,roamTimer:0
 };
 let mode='normal',bowl=null,pokeVisual=null;
-const wand={active:false,wx:0,y:.45},bubbles=[],effects=[];
+const bubbles=[],effects=[];
 const petVisual={active:false,wx:0,y:0,tilt:0,phase:0,alpha:0};
 const rinseState={active:false,wx:0,y:.65,timer:0,minDur:1.35,maxDur:3.4,manual:false};
 
@@ -1639,6 +2182,9 @@ function isDockedAtBowl(){
 function resolvePetState(){
   if(cuddle.active)return 'moment';
   if(xmas.active)return 'xmas';
+  if(sleep.phase==='sleeping'||sleep.phase==='pat_wake')return 'sleep';
+  if(sleep.phase==='approach'||sleep.phase==='walk_away')return 'run';
+  if(sleep.phase!=='none')return 'sleep_transit';
   if(mode==='bath'||rinseState.active)return 'bath';
   if(bowl&&isDockedAtBowl())return bowl.type==='food'?'eat':'drink';
   if(pet.pokeTimer>0)return 'poke';
@@ -1691,7 +2237,7 @@ function pickActiveFrame(forcePose=null){
   if(forcePose==='idle')return{f:idleF,pose:'idle'};
   if(forcePose==='rest')return{f:dogSprites.rest||idleF,pose:'rest'};
   const st=pet.state;
-  if(st==='moment'||st==='bath'||st==='eat'||st==='drink'||st==='idle_transit')return{f:idleF,pose:'idle'};
+  if(st==='moment'||st==='bath'||st==='eat'||st==='drink'||st==='idle_transit'||st==='sleep_transit')return{f:idleF,pose:'idle'};
   if(st==='poke')return{f:dogSprites.poke||idleF,pose:'poke'};
   if(st==='pet')return{f:dogSprites.pet||idleF,pose:'pet'};
   if(st==='run'&&dogRun){
@@ -1729,16 +2275,25 @@ function dockPetToBowl(){
   bowl.y=.84;pet.ty=dockY;
   const petHW=m?m.refDrawW*.5:85,bowlHW=(bowl.type==='food'?44:47)*getDepth(bowl.y),gap=petHW+bowlHW-6;
   const pad=getPadW(dockY),mw=Math.max(W,worldW);
+  // 狗窩避讓邊界：確保 beef_bowl_sheet.webp / 飲水機與狗窩完全不重疊遮擋
+  const bed=getBedRect();
+  const minBowlWx=Math.max(bowlHW+16,bed.right+bowlHW+24);
+  const minPetWx=Math.max(pad,bed.right+petHW*.58+16);
   if(bowl.type==='food'){
     let bwx=pet.wx-gap;
-    if(bwx<pad+bowlHW)bwx=pet.wx+gap;
-    bowl.wx=clamp(bwx,bowlHW+16,mw-bowlHW-16);
-    pet.twx=clampPetWx(bowl.wx+(bowl.wx<pet.wx?gap:-gap),dockY);
+    if(bwx<minBowlWx)bwx=Math.max(minBowlWx,pet.wx+gap);
+    bowl.wx=clamp(bwx,minBowlWx,mw-bowlHW-16);
+    let twx=bowl.wx+(bowl.wx<pet.wx?gap:-gap);
+    if(twx<minPetWx)twx=bowl.wx+gap;
+    pet.twx=clamp(twx,minPetWx,Math.max(minPetWx,mw-pad));
   }else{
     let bwx=pet.wx+gap;
     if(bwx>mw-pad-bowlHW)bwx=pet.wx-gap;
-    bowl.wx=clamp(bwx,bowlHW+16,mw-bowlHW-16);
-    pet.twx=clampPetWx(bowl.wx+(bowl.wx>pet.wx?-gap:gap),dockY);
+    if(bwx<minBowlWx)bwx=minBowlWx;
+    bowl.wx=clamp(bwx,minBowlWx,mw-bowlHW-16);
+    let twx=bowl.wx+(bowl.wx>pet.wx?-gap:gap);
+    if(twx<minPetWx)twx=bowl.wx+gap;
+    pet.twx=clamp(twx,minPetWx,Math.max(minPetWx,mw-pad));
   }
   pet.didTravel=false;
 }
@@ -1769,6 +2324,7 @@ addEventListener('blur',resetPtr);
 addEventListener('pagehide',()=>{
   if(cuddle.active||momentLoading)finishCuddle(true);
   if(xmas.active||xmasLoading)finishXmas(true);
+  if(isSleepBusy())finishSleepToFloor(true);
   resetPtr();saveStats();
   clearTimeout(rsTm);clearTimeout(oriTm);clearTimeout(kissTm);
   if(bgmObjUrl){URL.revokeObjectURL(bgmObjUrl);bgmObjUrl=null;}
@@ -1777,6 +2333,8 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
     if(cuddle.active||momentLoading)finishCuddle(true);
     if(xmas.active||xmasLoading)finishXmas(true);
+    // 保留深睡狀態；若切背景時正在半空上下床則安全落位防卡死
+    if(isSleepBusy())finishSleepToFloor(true);
     resetPtr();saveStats();
     bgmEl?.pause();
     if(audioCtx?.state==='running')audioCtx.suspend().catch(()=>{});
@@ -1789,38 +2347,21 @@ document.addEventListener('visibilitychange',()=>{
   }
 });
 canvas.addEventListener('pointerdown',e=>{
-  if(isBusyShow()||ptrId!==null)return;
+  if(isBusyShow()||isSleepActive()||ptrId!==null)return;
   ptrId=e.pointerId;try{canvas.setPointerCapture(ptrId);}catch{}
   unlockAudio();
   const r=canvas.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
   downX=px;downY=py;movedDist=0;didPet=false;hitOnDown=isPointOnPet(px,py);
   if(rinseState.active){rinseState.manual=true;rinseState.wx=px+cameraX;rinseState.y=py/H;return;}
-  if(mode==='toy'){wand.active=true;wand.wx=px+cameraX;wand.y=py/H;}
 });
 canvas.addEventListener('pointermove',e=>{
-  if(isBusyShow()||e.pointerId!==ptrId)return;
+  if(isBusyShow()||isSleepActive()||e.pointerId!==ptrId)return;
   const r=canvas.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
   const dx=px-downX,dy=py-downY,step=Math.hypot(dx,dy);
   movedDist+=step;downX=px;downY=py;
   if(rinseState.active){rinseState.manual=true;rinseState.wx=px+cameraX;rinseState.y=py/H;return;}
   if(mode==='bath'){
     if(isPointOnPet(px,py)&&step>1.5){spawnBubble(px,py);pet.bathPurrTimer=.45;playPurr();}
-    return;
-  }
-  if(mode==='toy'){
-    wand.wx=px+cameraX;wand.y=py/H;
-    if(isPointOnPet(px,py)&&step>1.5){
-      // 逗牠玩模式下直接撫摸狗身 → 坐姿愉快 + 愛心粒子
-      didPet=true;stopMovementImmediate();
-      pet.pokeTimer=0;pet.petHolding=true;pet.petTimer=PET_HOLD_MS/1000;
-      playPurr();
-      if(Math.random()<.30)spawnHeart(px+cameraX,py);
-      stats.mood=clamp(stats.mood+Math.min(.35,step*.015),0,100);
-    }else if(step>2&&Math.random()<.35){
-      pet.petHolding=false;pet.petTimer=0;pet.pokeTimer=0;
-      const ty=clamp(Math.max(.64,wand.y+.12),.62,.88);
-      pet.ty=ty;pet.twx=clampPetWx(wand.wx,ty);pet.didTravel=false;
-    }
     return;
   }
   // 一般模式下連續滑動撫摸狗身（滑動距離 >= POKE_MAX_MOVE_PX 避免與戳狗衝突）
@@ -1839,15 +2380,8 @@ canvas.addEventListener('pointermove',e=>{
 canvas.addEventListener('pointerup',e=>{
   if(e.pointerId!==ptrId)return;
   resetPtr();
-  if(isBusyShow()||rinseState.active)return;
+  if(isBusyShow()||isSleepActive()||rinseState.active)return;
   const r=canvas.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
-  if(mode==='toy'){
-    if(didPet){recordBehavior('pet');return;}
-    cancelTransientPoses();
-    const ty=clamp(Math.max(.64,py/H+.08),.62,.88);
-    pet.ty=ty;pet.twx=clampPetWx(px+cameraX,ty);pet.didTravel=false;
-    pet.pendingJump=true;return;
-  }
   if(movedDist<POKE_MAX_MOVE_PX){
     // 戳狗（非餵食／喝水／洗澡模式且滑動 < 12px）
     if(hitOnDown&&mode==='normal'&&!bowl){
@@ -1859,8 +2393,11 @@ canvas.addEventListener('pointerup',e=>{
       stats.mood=clamp(stats.mood+1.5,0,100);saveStats();
     }else if(!hitOnDown&&py>H*.54&&py<H*.91&&mode==='normal'){
       bowl=null;cancelTransientPoses();pet.pendingJump=false;
-      const ty=clamp(py/H,.60,.89);
+      const bed=getBedRect();
+      let ty=clamp(py/H,.60,.89);
       const twx=clampPetWx(px+cameraX,ty);
+      // 避開狗窩本體上方穿模，左側區域貼齊階梯前緣地板線
+      if(twx<bed.right+16&&ty<bed.entryY)ty=bed.entryY;
       pet.didTravel=Math.hypot(twx-pet.wx,(ty-pet.y)*H)>45;
       pet.ty=ty;pet.twx=twx;
     }
@@ -1882,10 +2419,8 @@ function setMode(nm){
   if(mode!=='normal')bowl=null;
   if(mode==='bath')cancelTransientPoses();
   $('btn-bath').classList.toggle('active',mode==='bath');
-  $('btn-toy').classList.toggle('active',mode==='toy');
   $('btn-rinse').style.display=(mode==='bath'&&!rinseState.active)?'block':'none';
-  wand.active=mode==='toy';
-  if(mode!=='toy')pet.pendingJump=false;
+  pet.pendingJump=false;
 }
 $('hud-top').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
@@ -1897,24 +2432,42 @@ $('hud-top').addEventListener('click',e=>{
 });
 btnMoment.addEventListener('click',()=>{
   if(isBusyShow())return;
-  unlockAudio();playPop();startCuddle();
+  unlockAudio();playPop();
+  if(isSleepActive()){interruptSleepForAction('moment');return;}
+  startCuddle();
 });
 btnXmas.addEventListener('click',()=>{
   if(isBusyShow())return;
-  unlockAudio();playPop();startXmas();
+  unlockAudio();playPop();
+  if(isSleepActive()){interruptSleepForAction('xmas');return;}
+  startXmas();
 });
 $('hud-bottom').addEventListener('click',e=>{
   if(isBusyShow())return;
-  const b=e.target.closest('.act');if(!b)return;
+  const b=e.target.closest('.act');if(!b||b.disabled)return;
   unlockAudio();playPop();vibrate(8);
-  if(b.id==='btn-feed'){setMode('normal');bowl={type:'food',wx:pet.wx,y:.84,bites:4,sc:1,emptyT:0};dockPetToBowl();}
-  else if(b.id==='btn-water'){setMode('normal');bowl={type:'water',wx:pet.wx,y:.84,bites:4,sc:1,emptyT:0};dockPetToBowl();}
-  else if(b.id==='btn-bath')setMode('bath');
-  else if(b.id==='btn-toy'){setMode('toy');wand.wx=cameraX+W*.5;wand.y=.48;}
-  else if(b.id==='btn-roam'){pet.roam=!pet.roam;b.classList.toggle('active',pet.roam);pet.roamTimer=.2;}
+  if(b.id==='btn-sleep'){
+    if(sleep.phase==='sleeping')startWakeFlow();
+    else if(sleep.phase==='none')startSleepFlow('manual');
+    return;
+  }
+  if(b.id==='btn-roam'){
+    pet.roam=!pet.roam;b.classList.toggle('active',pet.roam);pet.roamTimer=.2;
+    return;
+  }
+  // 睡眠中（或上下床中）點擊餵飯／喝水／洗澡 → 寫入排隊佇列並先執行快速平滑下床
+  if(isSleepActive()){
+    if(b.id==='btn-feed')interruptSleepForAction('feed');
+    else if(b.id==='btn-water')interruptSleepForAction('water');
+    else if(b.id==='btn-bath')interruptSleepForAction('bath');
+    return;
+  }
+  if(b.id==='btn-feed')executePendingAction('feed');
+  else if(b.id==='btn-water')executePendingAction('water');
+  else if(b.id==='btn-bath')executePendingAction('bath');
 });
 $('btn-rinse').addEventListener('click',e=>{
-  if(isBusyShow()||rinseState.active)return;
+  if(isBusyShow()||isSleepActive()||rinseState.active)return;
   unlockAudio();playSplash(.24);vibrate(14);
   rinseState.active=true;rinseState.timer=0;rinseState.manual=false;
   rinseState.wx=pet.wx;rinseState.y=pet.y-.14;
@@ -1934,6 +2487,11 @@ function update(dt){
   if(cuddle.active){updateCuddle(dt);return;}
   if(xmas.active){updateXmas(dt);return;}
   if(!petReady)return;
+  if(isSleepActive()){updateSleep(dt);return;}
+
+  // 清醒期間倒數 40 秒自動入睡冷卻
+  if(sleep.cooldown>0)sleep.cooldown=Math.max(0,sleep.cooldown-dt);
+
   stats.hunger=clamp(stats.hunger-dt*.025,0,100);
   stats.thirst=clamp(stats.thirst-dt*.032,0,100);
   stats.clean=clamp(stats.clean-dt*.018,0,100);
@@ -1951,10 +2509,14 @@ function update(dt){
 
   // 漫步目標排程（僅一般模式、無食盆、無戳/摸互動中觸發）
   if(pet.roam&&mode==='normal'&&!bowl&&pet.pokeTimer<=0&&!pet.petHolding&&pet.petTimer<=0&&(pet.roamTimer-=dt)<=0){
-    const ty=.66+Math.random()*.20,pad=getPadW(ty),mw=Math.max(W,worldW);
+    const bed=getBedRect();
+    let ty=.66+Math.random()*.20;
+    const pad=getPadW(ty),mw=Math.max(W,worldW);
     const span=Math.max(10,mw-pad*2);
     let nextWx=pad+Math.random()*span;
     if(Math.abs(nextWx-pet.wx)<W*.35)nextWx=clampPetWx(pet.wx+(pet.wx>mw*.5?-W*.75:W*.75),ty);
+    // 左側漫步貼齊階梯前緣地板線，避免穿過狗窩木欄
+    if(nextWx<bed.right+16&&ty<bed.entryY)ty=bed.entryY;
     pet.ty=ty;pet.twx=clampPetWx(nextWx,ty);pet.didTravel=true;
     pet.roamTimer=3.8+Math.random()*2.8;
   }
@@ -1985,9 +2547,19 @@ function update(dt){
     const nRun=dogRun?dogRun.frames.length:8;
     const moveRate=Math.max(Math.abs(pet.vx),pet.speed*.55);
     pet.gaitPhase=(pet.gaitPhase+moveRate*(STRIDE_FACTOR/hScale)*dt)%nRun;
+    // 路徑 A｜被動觸發：自由漫步／走動進入階梯最前緣狹窄感應區且 40 秒冷卻已歸零 → 自動上床入睡
+    if(mode==='normal'&&!bowl&&isInBedTriggerZone(pet.wx,pet.y)){
+      startSleepFlow('auto');
+      return;
+    }
   }else{
     if(pet.isMoving){
       pet.isMoving=false;pet.wx=pet.twx;pet.y=pet.ty;pet.vx=0;pet.vy=0;pet.speed=0;pet.gaitPhase=0;
+      // 抵達階梯前緣感應區且冷卻歸零時自動上床
+      if(mode==='normal'&&!bowl&&isInBedTriggerZone(pet.wx,pet.y)){
+        startSleepFlow('auto');
+        return;
+      }
       // 停步後先經 dog_idle_v2.webp 短暫轉場（IDLE_TO_REST_MS）再平滑進入 rest
       pet.idleTransitTimer=IDLE_TO_REST_MS/1000;
       if(pet.didTravel&&!bowl&&!pet.pendingJump){
@@ -2073,6 +2645,7 @@ function stepPetSpringAndFx(dt){
     else if(e.k==='glowRipple'||e.k==='patArc'||e.k==='dust')e.r+=(e.maxR-e.r)*Math.min(1,dt*7.2);
     else if(e.k==='sparkle'){e.wx+=e.vx*dt;e.y+=e.vy*dt;e.vx*=Math.max(0,1-dt*2.4);e.vy*=Math.max(0,1-dt*1.8);e.rot+=dt*1.8;}
     else if(e.k==='snow'){e.wx+=e.vx*dt;e.y+=e.vy*dt;e.vx*=Math.max(0,1-dt*1.6);e.rot+=e.vr*dt;}
+    else if(e.k==='zzz'){e.phase+=dt*2.2;e.wx+=(e.vx+Math.sin(e.phase)*7)*dt;e.y+=e.vy*dt;}
   }
 }
 
@@ -2221,6 +2794,24 @@ function renderEffects(){
       ctx.fillStyle='rgba(255,255,255,.95)';
       ctx.beginPath();ctx.arc(0,0,r*.26,0,Math.PI*2);ctx.fill();
     }
+    else if(e.k==='zzz'){
+      // 柔和藍色 Zzz 睡眠粒子（對應附圖 2 位置與清新藍質感）
+      const p=1-a;
+      const sc=.58+p*.52;
+      const fade=p<.18?p/.18:clamp(a/.45,0,1);
+      ctx.globalAlpha=fade*.94;
+      ctx.translate(sx,e.y);
+      ctx.rotate(-.12+Math.sin(e.phase)*.08);
+      ctx.scale(sc,sc);
+      ctx.font=`900 ${Math.round(e.sz)}px "Nunito","PingFang TC",system-ui,sans-serif`;
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.lineJoin='round';
+      ctx.shadowColor='rgba(92,174,242,.55)';ctx.shadowBlur=7;
+      ctx.strokeStyle='rgba(255,255,255,.92)';ctx.lineWidth=3.2;
+      ctx.strokeText('Z',0,0);
+      ctx.fillStyle='#5eb5f5';
+      ctx.fillText('Z',0,0);
+    }
     ctx.restore();
   }
 }
@@ -2232,17 +2823,27 @@ function render(){
     const srcX=clamp(cameraX*bgDpr,0,Math.max(0,bgCache.width-srcW));
     ctx.drawImage(bgCache,srcX,0,srcW,bgCache.height,0,0,W,H);
   }
-  if(cuddle.active){renderCuddleScene();renderEffects();return;}
-  if(xmas.active){renderXmasScene();renderEffects();return;}
-  const m=getFrameMetrics();
-  if(bowl&&bowl.y<=pet.y){renderBowl();renderPet(m);}else{renderPet(m);if(bowl)renderBowl();}
-  renderEffects();
-  if(wand.active){
-    const wsx=wand.wx-cameraX;
-    ctx.save();ctx.strokeStyle='#d7ccc8';ctx.lineWidth=3;
-    ctx.beginPath();ctx.moveTo(W*.95,H*.85);ctx.lineTo(wsx,wand.y*H);ctx.stroke();
-    ctx.font='32px sans-serif';ctx.fillText('🪶',wsx-16,wand.y*H+10);ctx.restore();
+  if(cuddle.active){renderDogBedBack();renderDogBedFront();renderCuddleScene();renderEffects();return;}
+  if(xmas.active){renderDogBedBack();renderDogBedFront();renderXmasScene();renderEffects();return;}
+
+  // 全景狗窩前後景分層（Z-Order）：確保狗狗上下階梯與躺入床墊時具備真實立體遮擋，絕不懸空或穿模
+  const inBedAnim=isSleepActive()&&sleep.phase!=='approach'&&sleep.phase!=='walk_away';
+  renderDogBedBack();
+  if(inBedAnim){
+    if(sleep.dogBehindFront){
+      renderSleepDogSprite();
+      renderDogBedFront();
+    }else{
+      renderDogBedFront();
+      renderSleepDogSprite();
+    }
+    renderSleepPatHand();
+  }else{
+    renderDogBedFront();
+    const m=getFrameMetrics();
+    if(bowl&&bowl.y<=pet.y){renderBowl();renderPet(m);}else{renderPet(m);if(bowl)renderBowl();}
   }
+  renderEffects();
   if(rinseState.active){
     const tx=rinseState.wx-cameraX,ty=rinseState.y*H,dp=getDepth(pet.y),fl=(pet.wx-cameraX)>W*.62,sgn=fl?-1:1;
     const nx=tx+sgn*52*dp,ny=ty-62*dp,now=performance.now();
@@ -2298,7 +2899,7 @@ function startMainLoop(){
 
 // ===== 13. 啟動與非阻塞懶載入排程 =====
 const loadingScreen=$('loading-screen'),loadingText=$('loading-text');
-let loadedCount=0,totalInit=6,taskRunning=false;
+let loadedCount=0,totalInit=9,taskRunning=false;
 const errorLogs=[],taskQueue=[];
 function enqueueTask(fn){
   taskQueue.push(fn);
@@ -2359,8 +2960,11 @@ Promise.all([
   fetchImg(CFG.DOG_RUN,true,true),
   fetchImg(CFG.DOG_REST,true,false),
   fetchImg(CFG.DOG_POKE,true,false),
-  fetchImg(CFG.DOG_PET,true,false)
-]).then(([imgBg,imgIdle,imgRun,imgRest,imgPoke,imgPet])=>{
+  fetchImg(CFG.DOG_PET,true,false),
+  fetchImg(CFG.BED_BACK,true,false),
+  fetchImg(CFG.BED_FRONT,true,false),
+  fetchImg(CFG.DOG_SLEEP,true,false)
+]).then(([imgBg,imgIdle,imgRun,imgRest,imgPoke,imgPet,imgBedBack,imgBedFront,imgSleep])=>{
   if(imgBg)bgImg=imgBg;
   if(imgIdle){dogSprites.idle=sliceAlignedStrip(imgIdle,1,368,1.0)[0];imgIdle.close?.();}
   if(imgRun){
@@ -2373,14 +2977,20 @@ Promise.all([
   if(imgRest){dogSprites.rest=sliceAlignedStrip(imgRest,1,576,1.5)[0];imgRest.close?.();}
   if(imgPoke){dogSprites.poke=sliceAlignedStrip(imgPoke,1,576,1.5)[0];imgPoke.close?.();}
   if(imgPet){dogSprites.pet=sliceAlignedStrip(imgPet,1,576,1.5)[0];imgPet.close?.();}
+  if(imgBedBack)bedAssets.back=imgBedBack;
+  if(imgBedFront)bedAssets.front=imgBedFront;
+  if(imgSleep)bedAssets.sleepDog=imgSleep;
 
   if(bgImg&&dogSprites.idle){
     rebuildBgCache(true);
-    const startWx=savedWx!==null?clampPetWx(savedWx,pet.y):clampPetWx(worldW*.25,pet.y);
+    const bed=getBedRect();
+    const defaultWx=Math.max(worldW*.26,bed.exitWx+20);
+    const startWx=savedWx!==null?clampPetWx(savedWx,pet.y):clampPetWx(defaultWx,pet.y);
     pet.wx=startWx;pet.twx=startWx;
     cameraX=clamp(pet.wx-W*.5,0,Math.max(0,worldW-W));
     pet.idleTransitTimer=IDLE_TO_REST_MS/1000;
     pet.state=resolvePetState();
+    syncSleepBtn();
     petReady=true;
     syncHud();
     render();
