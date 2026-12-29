@@ -1,4 +1,4 @@
-const CACHE_NAME = 'antler-house-v2.8.1';
+const CACHE_NAME = 'antler-house-v2.8.2';
 const CORE = [
   './',
   './index.html',
@@ -13,7 +13,8 @@ const CORE = [
   './dog_settle_sleep_sheet.webp',
   './dog_wake_sheet.webp',
   './dog_climb_down_sheet.webp',
-  './dog_bed_back.webp',
+  './dog_bed_back_empty.webp',
+  './dog_bed_pillow.webp',
   './dog_bed_front.webp',
   './hand_pet.webp',
   './xmas_sleigh_rider.webp',
